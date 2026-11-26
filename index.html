@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>R07-Chat - Aplikasi Pesan Real-Time</title>
+    <title>RITECH07 - Aplikasi Pesan & Video Call Real-Time</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -11,39 +11,16 @@
     <!-- Font Awesome untuk Ikon -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-        }
-        /* Kustomisasi Scrollbar agar lebih bersih */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-        /* Animasi halus untuk gelembung pesan */
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
         @keyframes fadeInSlide {
-            from {
-                opacity: 0;
-                transform: translateY(8px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
         }
-        .message-anim {
-            animation: fadeInSlide 0.2s ease-out forwards;
-        }
-        /* Pola latar belakang area chat seperti WhatsApp */
+        .message-anim { animation: fadeInSlide 0.2s ease-out forwards; }
         .chat-bg {
             background-color: #efeae2;
             background-image: radial-gradient(#d4cfc6 1px, transparent 1px);
@@ -53,72 +30,60 @@
 </head>
 <body class="bg-slate-100 text-slate-800 h-screen overflow-hidden flex flex-col select-none sm:select-auto">
 
-    <!-- Toast / Notifikasi Kustom (Pengganti alert()) -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+    <!-- Toast Notifikasi Kustom (Pengganti alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <!-- ==========================================
-         HALAMAN AUTENTIKASI (LOGIN & REGISTRASI)
+         1. HALAMAN AUTENTIKASI (LOGIN & DAFTAR)
          ========================================== -->
     <div id="auth-screen" class="fixed inset-0 z-40 bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden my-auto transition-all">
-            <!-- Header Kartu Auth -->
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden my-auto">
+            <!-- Header Kartu -->
             <div class="bg-emerald-600 p-6 sm:p-8 text-white text-center relative overflow-hidden">
-                <div class="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-xl"></div>
-                <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-teal-400/20 rounded-full blur-xl"></div>
                 <div class="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
                     <i class="fa-solid fa-comments text-3xl text-white"></i>
                 </div>
-                <h1 class="text-2xl font-bold tracking-tight">R07Chat</h1>
-                <p class="text-emerald-100 text-sm mt-1">Terhubung dengan teman & komunitas secara real-time</p>
+                <h1 class="text-2xl font-bold tracking-tight">RITECH07</h1>
+                <p class="text-emerald-100 text-sm mt-1">Pesan Instan & Video Call Real-Time</p>
             </div>
 
-            <!-- Tab Navigasi Login / Daftar -->
+            <!-- Tab Login / Daftar -->
             <div class="flex border-b border-slate-100">
-                <button id="tab-login" onclick="switchAuthTab('login')" class="flex-1 py-3.5 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 transition-colors">
+                <button id="tab-login" type="button" onclick="switchAuthTab('login')" class="flex-1 py-3.5 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 transition-colors">
                     Masuk
                 </button>
-                <button id="tab-register" onclick="switchAuthTab('register')" class="flex-1 py-3.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors">
+                <button id="tab-register" type="button" onclick="switchAuthTab('register')" class="flex-1 py-3.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors">
                     Daftar Baru
                 </button>
             </div>
 
-            <!-- Form Auth -->
+            <!-- Form Autentikasi -->
             <div class="p-6 sm:p-8">
                 <form id="auth-form" onsubmit="handleEmailAuth(event)" class="space-y-4">
-                    <!-- Input Nama Lengkap (Hanya muncul saat Daftar) -->
                     <div id="field-name" class="hidden">
                         <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Nama Tampilan</label>
                         <div class="relative">
-                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                                <i class="fa-solid fa-user text-sm"></i>
-                            </span>
-                            <input type="text" id="auth-name" placeholder="Contoh: Budi Santoso" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-user text-sm"></i></span>
+                            <input type="text" id="auth-name" placeholder="Contoh: Ari Maulana" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all">
                         </div>
                     </div>
 
-                    <!-- Input Email -->
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Alamat Email</label>
                         <div class="relative">
-                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                                <i class="fa-solid fa-envelope text-sm"></i>
-                            </span>
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-envelope text-sm"></i></span>
                             <input type="email" id="auth-email" required placeholder="nama@email.com" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all">
                         </div>
                     </div>
 
-                    <!-- Input Password -->
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Kata Sandi</label>
                         <div class="relative">
-                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                                <i class="fa-solid fa-lock text-sm"></i>
-                            </span>
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-lock text-sm"></i></span>
                             <input type="password" id="auth-password" required minlength="6" placeholder="Minimal 6 karakter" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all">
                         </div>
                     </div>
 
-                    <!-- Tombol Submit Utama -->
                     <button type="submit" id="auth-submit-btn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2">
                         <span>Masuk Sekarang</span>
                         <i class="fa-solid fa-arrow-right text-xs"></i>
@@ -126,16 +91,12 @@
                 </form>
 
                 <!-- Pembatas -->
-                <div class="relative my-6">
-                    <div class="absolute inset-0 flex items-center">
-                        <div class="w-full border-t border-slate-200"></div>
-                    </div>
-                    <div class="relative flex justify-center text-xs">
-                        <span class="px-3 bg-white text-slate-400 font-medium">Atau lanjutkan dengan</span>
-                    </div>
+                <div class="relative my-5">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+                    <div class="relative flex justify-center text-xs"><span class="px-3 bg-white text-slate-400 font-medium">Atau lanjutkan dengan</span></div>
                 </div>
 
-                <!-- Opsi Login Alternatif -->
+                <!-- Opsi Login Google & Tamu -->
                 <div class="space-y-2.5">
                     <button type="button" onclick="handleGoogleAuth()" class="w-full py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-medium text-sm rounded-xl transition-all flex items-center justify-center gap-2.5 shadow-sm">
                         <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" class="w-4 h-4">
@@ -147,21 +108,24 @@
                         <span>Masuk Mode Tamu (Demo Instan)</span>
                     </button>
                 </div>
+
+                <div class="mt-6 pt-4 border-t border-slate-100 text-center">
+                    <p class="text-[11px] text-slate-400 font-medium">&copy; 2026 RITECH07 • Hak Cipta Dilindungi</p>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- ==========================================
-         ANTARMUKA UTAMA APLIKASI CHATTING
+         2. ANTARMUKA UTAMA APLIKASI CHATTING
          ========================================== -->
     <div id="main-app" class="hidden flex-1 flex h-full w-full max-w-[1600px] mx-auto bg-white shadow-xl overflow-hidden">
         
-        <!-- SIDEBAR KIRI: Profil, Pencarian, Daftar Room & Pengguna -->
+        <!-- SIDEBAR KIRI -->
         <aside id="sidebar" class="w-full md:w-80 lg:w-96 bg-white border-r border-slate-200 flex flex-col h-full z-20 transition-all">
-            
-            <!-- Header Profil Pengguna Saat Ini -->
+            <!-- Header Profil -->
             <div class="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                <div class="flex items-center gap-3 min-w-0 cursor-pointer group" onclick="openProfileModal()" title="Klik untuk ubah profil">
+                <div class="flex items-center gap-3 min-w-0 cursor-pointer group" onclick="openProfileModal()" title="Klik untuk edit profil">
                     <div class="relative flex-shrink-0">
                         <img id="my-avatar" src="https://placehold.co/100x100/10b981/ffffff?text=U" alt="Profil" class="w-10 h-10 rounded-full object-cover border border-slate-200 group-hover:ring-2 group-hover:ring-emerald-500 transition-all">
                         <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
@@ -173,19 +137,19 @@
                 </div>
 
                 <div class="flex items-center gap-1">
-                    <button onclick="openNewRoomModal()" title="Buat Ruang Obrolan Baru" class="p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors">
+                    <button type="button" onclick="openNewRoomModal()" title="Buat Ruang Baru" class="p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors">
                         <i class="fa-solid fa-plus-circle text-lg"></i>
                     </button>
-                    <button onclick="openProfileModal()" title="Pengaturan Profil" class="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors">
+                    <button type="button" onclick="openProfileModal()" title="Edit Profil" class="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors">
                         <i class="fa-solid fa-gear text-base"></i>
                     </button>
-                    <button onclick="handleLogout()" title="Keluar" class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors">
+                    <button type="button" onclick="handleLogout()" title="Keluar" class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors">
                         <i class="fa-solid fa-right-from-bracket text-base"></i>
                     </button>
                 </div>
             </div>
 
-            <!-- Kolom Pencarian -->
+            <!-- Pencarian -->
             <div class="p-3 border-b border-slate-100">
                 <div class="relative">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
@@ -193,123 +157,115 @@
                 </div>
             </div>
 
-            <!-- Tab Filter: Semua / Ruang Publik / Pesan Langsung -->
+            <!-- Tab Filter -->
             <div class="flex px-3 pt-2 gap-1.5 border-b border-slate-100 pb-2 text-xs font-semibold">
-                <button onclick="setSidebarFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 transition-colors">Semua</button>
-                <button onclick="setSidebarFilter('rooms')" id="filter-rooms" class="px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">Ruang Publik</button>
-                <button onclick="setSidebarFilter('dms')" id="filter-dms" class="px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">Pesan Langsung</button>
+                <button type="button" onclick="setSidebarFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 transition-colors">Semua</button>
+                <button type="button" onclick="setSidebarFilter('rooms')" id="filter-rooms" class="px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">Ruang Publik</button>
+                <button type="button" onclick="setSidebarFilter('dms')" id="filter-dms" class="px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">Pesan Langsung</button>
             </div>
 
-            <!-- Daftar Percakapan (Scrollable) -->
+            <!-- Daftar Ruang & Pengguna -->
             <div class="flex-1 overflow-y-auto divide-y divide-slate-50" id="sidebar-list">
-                <!-- Bagian Ruang Obrolan Publik -->
+                <!-- Ruang Publik -->
                 <div id="section-rooms" class="py-2">
                     <div class="px-4 py-1.5 flex items-center justify-between">
                         <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Ruang Obrolan Publik</span>
-                        <button onclick="openNewRoomModal()" class="text-xs text-emerald-600 hover:underline font-medium">+ Baru</button>
+                        <button type="button" onclick="openNewRoomModal()" class="text-xs text-emerald-600 hover:underline font-medium">+ Baru</button>
                     </div>
-                    <div id="rooms-container" class="mt-1 space-y-0.5 px-2">
-                        <!-- Item room dirender oleh JS -->
-                    </div>
+                    <div id="rooms-container" class="mt-1 space-y-0.5 px-2"></div>
                 </div>
 
-                <!-- Bagian Pengguna & Pesan Langsung -->
+                <!-- Pengguna & DM -->
                 <div id="section-users" class="py-2">
                     <div class="px-4 py-1.5 flex items-center justify-between">
                         <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pengguna & Pesan Langsung</span>
                         <span id="online-count-badge" class="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">0 Online</span>
                     </div>
-                    <div id="users-container" class="mt-1 space-y-0.5 px-2">
-                        <!-- Item pengguna dirender oleh JS -->
-                    </div>
+                    <div id="users-container" class="mt-1 space-y-0.5 px-2"></div>
                 </div>
+            </div>
+
+            <!-- Footer Sidebar -->
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+                <span class="font-semibold text-emerald-700 flex items-center gap-1.5"><i class="fa-solid fa-comments"></i> RITECH07</span>
+                <span>WebRTC & Realtime Chat</span>
             </div>
         </aside>
 
-        <!-- AREA KANAN: Jendela Obrolan Aktif -->
+        <!-- AREA KANAN: JENDELA OBROLAN -->
         <main id="chat-area" class="hidden md:flex flex-1 flex-col h-full bg-slate-50 relative">
             
-            <!-- Tampilan Kosong Sebelum Memilih Chat (Desktop) -->
+            <!-- Tampilan Awal Kosong -->
             <div id="empty-chat-state" class="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50">
                 <div class="w-24 h-24 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-5 shadow-inner">
                     <i class="fa-regular fa-paper-plane text-4xl"></i>
                 </div>
-                <h3 class="text-xl font-bold text-slate-800">Selamat Datang di R07-Chat</h3>
+                <h3 class="text-xl font-bold text-slate-800">Selamat Datang di RITECH07</h3>
                 <p class="text-sm text-slate-500 max-w-md mt-2 leading-relaxed">
-                    Pilih ruang obrolan publik di sebelah kiri atau klik salah satu pengguna untuk memulai percakapan langsung secara real-time.
+                    Pilih ruang obrolan publik di sebelah kiri atau klik salah satu pengguna untuk mulai berkirim pesan maupun melakukan Video Call.
                 </p>
                 <div class="mt-6 flex items-center gap-2 text-xs text-slate-400 bg-white px-4 py-2 rounded-full border border-slate-200 shadow-sm">
                     <i class="fa-solid fa-shield-halved text-emerald-500"></i>
-                    <span>Pesan tersinkronisasi otomatis secara real-time</span>
+                    <span>RITECH07 • Pesan & Video Call Real-Time</span>
                 </div>
             </div>
 
             <!-- Kontainer Chat Aktif -->
             <div id="active-chat-container" class="hidden flex-1 flex flex-col h-full">
-                
-                <!-- Header Chat Aktif -->
+                <!-- Header Chat -->
                 <header class="px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between shadow-sm z-10">
                     <div class="flex items-center gap-3 min-w-0">
-                        <!-- Tombol Kembali (Mobile Only) -->
-                        <button onclick="closeMobileChat()" class="md:hidden p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-xl">
+                        <button type="button" onclick="closeMobileChat()" class="md:hidden p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-xl">
                             <i class="fa-solid fa-arrow-left"></i>
                         </button>
-                        
                         <div class="relative flex-shrink-0">
                             <img id="chat-header-avatar" src="https://placehold.co/100x100/0d9488/ffffff?text=#" alt="Avatar" class="w-10 h-10 rounded-full object-cover border border-slate-200">
-                            <span id="chat-header-dot" class="hidden absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
+                            <span id="chat-header-online-dot" class="hidden absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
                         </div>
-                        
                         <div class="min-w-0">
                             <h3 id="chat-header-title" class="text-sm sm:text-base font-bold text-slate-800 truncate">Nama Ruang</h3>
-                            <p id="chat-header-subtitle" class="text-xs text-slate-500 truncate">Deskripsi atau status online</p>
+                            <p id="chat-header-subtitle" class="text-xs text-slate-500 truncate">Deskripsi obrolan</p>
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <!-- Tombol Panggilan Suara & Video Call (Khusus DM) -->
+                        <div id="call-action-buttons" class="hidden items-center gap-1 mr-1">
+                            <button type="button" onclick="startCall('audio')" title="Panggilan Suara" class="p-2.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors">
+                                <i class="fa-solid fa-phone text-base"></i>
+                            </button>
+                            <button type="button" onclick="startCall('video')" title="Panggilan Video (VC)" class="p-2.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors">
+                                <i class="fa-solid fa-video text-base"></i>
+                            </button>
+                        </div>
+
                         <span id="chat-type-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                             Ruang Publik
                         </span>
                     </div>
                 </header>
 
-                <!-- Area Daftar Pesan -->
-                <div id="messages-container" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 chat-bg">
-                    <!-- Gelembung pesan akan dirender di sini -->
-                </div>
+                <!-- Area Pesan -->
+                <div id="messages-container" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 chat-bg"></div>
 
-                <!-- Indikator Mengetik (Typing Indicator) -->
-                <div id="typing-indicator" class="hidden px-4 py-1.5 bg-white/90 backdrop-blur-sm border-t border-slate-100 text-xs text-emerald-600 font-medium flex items-center gap-2">
-                    <span class="flex gap-1">
-                        <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce"></span>
-                        <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce" style="animation-delay: 0.15s"></span>
-                        <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce" style="animation-delay: 0.3s"></span>
-                    </span>
-                    <span id="typing-text">Seseorang sedang mengetik...</span>
-                </div>
-
-                <!-- Pemilih Emoji (Emoji Picker Popover) -->
+                <!-- Pemilih Emoji -->
                 <div id="emoji-picker" class="hidden absolute bottom-20 left-4 z-30 bg-white border border-slate-200 rounded-2xl shadow-xl p-3 w-72 sm:w-80">
                     <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
                         <span class="text-xs font-semibold text-slate-500">Pilih Emoji</span>
-                        <button onclick="toggleEmojiPicker()" class="text-slate-400 hover:text-slate-600 text-xs">
+                        <button type="button" onclick="toggleEmojiPicker()" class="text-slate-400 hover:text-slate-600 text-xs">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
                     </div>
-                    <div id="emoji-grid" class="grid grid-cols-8 gap-1 max-h-48 overflow-y-auto text-xl">
-                        <!-- Emoji diisi lewat JS -->
-                    </div>
+                    <div id="emoji-grid" class="grid grid-cols-8 gap-1 max-h-48 overflow-y-auto text-xl"></div>
                 </div>
 
-                <!-- Form Input Kirim Pesan -->
+                <!-- Input Kirim Pesan -->
                 <footer class="p-3 bg-white border-t border-slate-200">
                     <form id="message-form" onsubmit="handleSendMessage(event)" class="flex items-center gap-2">
-                        <button type="button" onclick="toggleEmojiPicker()" title="Sisipkan Emoji" class="p-2.5 text-slate-500 hover:text-amber-500 hover:bg-amber-50 rounded-xl transition-colors flex-shrink-0">
+                        <button type="button" onclick="toggleEmojiPicker()" title="Emoji" class="p-2.5 text-slate-500 hover:text-amber-500 hover:bg-amber-50 rounded-xl transition-colors flex-shrink-0">
                             <i class="fa-regular fa-face-smile text-xl"></i>
                         </button>
-                        
-                        <input type="text" id="message-input" oninput="handleTypingEvent()" autocomplete="off" placeholder="Ketik pesan Anda di sini..." class="flex-1 py-2.5 px-4 bg-slate-100 border border-transparent focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl text-sm outline-none transition-all">
-                        
+                        <input type="text" id="message-input" autocomplete="off" placeholder="Ketik pesan Anda di sini..." class="flex-1 py-2.5 px-4 bg-slate-100 border border-transparent focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl text-sm outline-none transition-all">
                         <button type="submit" id="send-btn" class="p-2.5 sm:px-5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl font-medium text-sm shadow-sm transition-all flex items-center justify-center gap-2 flex-shrink-0">
                             <span class="hidden sm:inline">Kirim</span>
                             <i class="fa-solid fa-paper-plane text-sm"></i>
@@ -321,104 +277,179 @@
     </div>
 
     <!-- ==========================================
-         MODAL BUAT RUANG OBROLAN BARU
+         3. MODAL EDIT PROFIL PENGGUNA
          ========================================== -->
-    <div id="new-room-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 animate-fadeIn">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-bold text-slate-800">Buat Ruang Obrolan Baru</h3>
-                <button onclick="closeNewRoomModal()" class="text-slate-400 hover:text-slate-600 p-1">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
+    <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-800">Pengaturan Profil</h3>
+                <button type="button" onclick="closeProfileModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            <form onsubmit="handleCreateRoom(event)" class="space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nama Ruang</label>
-                    <input type="text" id="new-room-name" required maxlength="30" placeholder="Misal: Diskusi Teknologi, Santai Sore..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Deskripsi Singkat</label>
-                    <input type="text" id="new-room-desc" maxlength="60" placeholder="Topik obrolan di ruang ini..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeNewRoomModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm">Buat Ruang</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ==========================================
-         MODAL PENGATURAN PROFIL PENGGUNA
-         ========================================== -->
-    <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-bold text-slate-800">Profil Saya</h3>
-                <button onclick="closeProfileModal()" class="text-slate-400 hover:text-slate-600 p-1">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-            <form onsubmit="handleUpdateProfile(event)" class="space-y-4">
-                <div class="flex flex-col items-center mb-2">
-                    <img id="modal-avatar-preview" src="https://placehold.co/100x100/10b981/ffffff?text=U" alt="Avatar" class="w-20 h-20 rounded-full object-cover border-2 border-emerald-500 shadow-md mb-2">
-                    <span id="modal-user-id" class="text-[11px] font-mono text-slate-400 bg-slate-100 px-2.5 py-1 rounded-md select-all">ID: ...</span>
+            <form onsubmit="handleUpdateProfile(event)" class="p-6 space-y-4">
+                <div class="flex flex-col items-center">
+                    <img id="modal-profile-avatar" src="https://placehold.co/100x100/10b981/ffffff?text=U" alt="Avatar" class="w-20 h-20 rounded-full object-cover border-4 border-emerald-100 shadow-sm">
+                    <p id="modal-profile-email" class="text-xs text-slate-400 mt-2">user@email.com</p>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nama Tampilan</label>
-                    <input type="text" id="profile-name-input" required maxlength="30" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <input type="text" id="edit-profile-name" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Info / Bio Singkat</label>
-                    <input type="text" id="profile-bio-input" maxlength="50" placeholder="Sedang sibuk, Ada di kantor, dll." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Status / Bio</label>
+                    <input type="text" id="edit-profile-bio" maxlength="60" placeholder="Sedang aktif di RITECH07..." class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeProfileModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Tutup</button>
-                    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm">Simpan Perubahan</button>
+                    <button type="button" onclick="closeProfileModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm">Simpan Perubahan</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- ==========================================
-         LOGIKA APLIKASI & FIREBASE SDK
+         4. MODAL BUAT RUANG OBROLAN BARU
+         ========================================== -->
+    <div id="new-room-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-800">Buat Ruang Obrolan Publik</h3>
+                <button type="button" onclick="closeNewRoomModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="handleCreateRoom(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nama Ruang</label>
+                    <input type="text" id="new-room-name" required maxlength="35" placeholder="Contoh: Diskusi Game & Esports" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Deskripsi Singkat</label>
+                    <input type="text" id="new-room-desc" maxlength="80" placeholder="Topik bahasan ruang obrolan ini..." class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeNewRoomModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm">Buat Ruang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         5. MODAL PANGGILAN MASUK (INCOMING CALL)
+         ========================================== -->
+    <div id="incoming-call-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 text-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center relative overflow-hidden">
+            <div class="relative mx-auto w-24 h-24 mb-4">
+                <span class="absolute inset-0 rounded-full bg-emerald-500/30 animate-ping"></span>
+                <img id="incoming-caller-avatar" src="https://placehold.co/100x100/10b981/ffffff?text=U" alt="Penelepon" class="relative w-24 h-24 rounded-full object-cover border-4 border-emerald-500 shadow-lg">
+            </div>
+            <span id="incoming-call-type-label" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 mb-2">
+                <i class="fa-solid fa-video"></i> Panggilan Video Masuk
+            </span>
+            <h3 id="incoming-caller-name" class="text-xl font-bold text-white truncate">Nama Penelepon</h3>
+            <p class="text-sm text-slate-400 mt-1 animate-pulse">Berdering di RITECH07...</p>
+
+            <div class="flex items-center justify-center gap-6 mt-7">
+                <button type="button" onclick="rejectIncomingCall()" class="flex flex-col items-center gap-1.5">
+                    <div class="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-rose-600/30 transition-all">
+                        <i class="fa-solid fa-phone-slash text-xl"></i>
+                    </div>
+                    <span class="text-xs text-slate-300 font-medium">Tolak</span>
+                </button>
+                <button type="button" onclick="acceptIncomingCall()" class="flex flex-col items-center gap-1.5">
+                    <div class="w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-emerald-600/30 transition-all animate-bounce">
+                        <i class="fa-solid fa-phone text-xl"></i>
+                    </div>
+                    <span class="text-xs text-slate-300 font-medium">Terima</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         6. LAYAR VIDEO CALL AKTIF (WEBRTC)
+         ========================================== -->
+    <div id="video-call-modal" class="hidden fixed inset-0 z-50 bg-slate-950 flex flex-col justify-between overflow-hidden select-none">
+        <!-- Header Panggilan -->
+        <div class="relative z-20 flex items-center justify-between px-4 sm:px-6 py-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent text-white">
+            <div class="flex items-center gap-3 min-w-0">
+                <img id="vc-remote-avatar" src="https://placehold.co/100x100/10b981/ffffff?text=U" alt="Lawan Bicara" class="w-10 h-10 rounded-full object-cover border border-white/20">
+                <div class="min-w-0">
+                    <h3 id="vc-remote-name" class="text-base sm:text-lg font-bold truncate">Lawan Bicara</h3>
+                    <div class="flex items-center gap-2 text-xs text-slate-300">
+                        <span id="vc-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="vc-status-text">Memanggil...</span>
+                        <span id="vc-timer" class="hidden font-mono bg-white/15 px-2 py-0.5 rounded text-emerald-300">00:00</span>
+                    </div>
+                </div>
+            </div>
+            <span class="hidden sm:inline-flex items-center gap-1.5 text-xs bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-slate-200">
+                <i class="fa-solid fa-lock text-emerald-400"></i> RITECH07 P2P WebRTC
+            </span>
+        </div>
+
+        <!-- Area Video Utama -->
+        <div class="absolute inset-0 flex items-center justify-center bg-slate-900">
+            <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+            <div id="remote-video-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white p-6 text-center">
+                <div class="w-28 h-28 rounded-full bg-emerald-500/10 flex items-center justify-center animate-pulse mb-4">
+                    <img id="vc-placeholder-avatar" src="https://placehold.co/150x150/10b981/ffffff?text=U" alt="Avatar" class="w-24 h-24 rounded-full object-cover border-2 border-emerald-500/60 shadow-2xl">
+                </div>
+                <h4 id="vc-placeholder-name" class="text-xl font-bold">Menghubungkan...</h4>
+                <p id="vc-placeholder-sub" class="text-sm text-slate-400 mt-1">Menunggu kamera lawan bicara aktif</p>
+            </div>
+        </div>
+
+        <!-- Video Lokal (Picture-in-Picture) -->
+        <div id="local-video-wrapper" class="absolute bottom-24 right-4 sm:bottom-28 sm:right-6 z-20 w-28 h-40 sm:w-44 sm:h-32 md:w-52 md:h-36 bg-slate-800 rounded-2xl overflow-hidden shadow-2xl border-2 border-white/20">
+            <video id="local-video" autoplay muted playsinline class="w-full h-full object-cover" style="transform: scaleX(-1);"></video>
+            <div id="local-video-off-badge" class="hidden absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center text-slate-300 text-xs gap-1">
+                <i class="fa-solid fa-video-slash text-lg text-rose-400"></i>
+                <span>Kamera Mati</span>
+            </div>
+            <span class="absolute bottom-1.5 left-2 text-[10px] font-medium bg-black/50 text-white px-2 py-0.5 rounded-md">Anda</span>
+        </div>
+
+        <!-- Kontrol Bawah -->
+        <div class="relative z-20 pb-6 pt-4 px-4 bg-gradient-to-t from-black/90 via-black/60 to-transparent flex items-center justify-center gap-3 sm:gap-5">
+            <button type="button" id="btn-toggle-mic" onclick="toggleMicrophone()" title="Bisukan / Aktifkan Mikrofon" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all border border-white/10">
+                <i id="icon-mic" class="fa-solid fa-microphone text-lg"></i>
+            </button>
+            <button type="button" id="btn-toggle-cam" onclick="toggleCamera()" title="Matikan / Nyalakan Kamera" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all border border-white/10">
+                <i id="icon-cam" class="fa-solid fa-video text-lg"></i>
+            </button>
+            <button type="button" id="btn-share-screen" onclick="toggleScreenShare()" title="Bagikan Layar" class="hidden sm:flex w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center transition-all border border-white/10">
+                <i id="icon-screen" class="fa-solid fa-desktop text-lg"></i>
+            </button>
+            <button type="button" onclick="endCall(true)" title="Akhiri Panggilan" class="w-14 h-14 sm:w-16 sm:h-14 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-rose-600/40 transition-all">
+                <i class="fa-solid fa-phone-slash text-xl"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         7. LOGIKA FIREBASE & WEBRTC JAVASCRIPT
          ========================================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { 
-            getAuth, 
-            signInAnonymously, 
-            signInWithCustomToken,
-            signInWithEmailAndPassword,
-            createUserWithEmailAndPassword,
-            updateProfile,
-            GoogleAuthProvider,
-            signInWithPopup,
-            signOut,
-            onAuthStateChanged 
+            getAuth, signInAnonymously, signInWithEmailAndPassword,
+            createUserWithEmailAndPassword, updateProfile,
+            GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { 
-            getFirestore, 
-            doc, 
-            setDoc, 
-            getDoc, 
-            addDoc, 
-            updateDoc, 
-            onSnapshot, 
-            collection, 
-            serverTimestamp 
+            getFirestore, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc,
+            onSnapshot, collection, serverTimestamp 
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Konfigurasi Firebase dari environment global
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'nusantara-chat-default';
+        // Konfigurasi Firebase RITECH07
+        const appId = 'ritech07-chat-default';
         const firebaseConfig = {
-  apiKey: "AIzaSyDHGxZkI6uWcPCXSpuD9C5VfS1ZSLuakm0",
-  authDomain: "ritech07-chat.firebaseapp.com",
-  projectId: "ritech07-chat",
-  storageBucket: "ritech07-chat.firebasestorage.app",
-  messagingSenderId: "1053800145345",
-  appId: "1:1053800145345:web:55b006766fc80ab85dcf40"
-};
+            apiKey: "AIzaSyDHGxZkI6uWcPCXSpuD9C5VfS1ZSLuakm0",
+            authDomain: "ritech07-chat.firebaseapp.com",
+            projectId: "ritech07-chat",
+            storageBucket: "ritech07-chat.firebasestorage.app",
+            messagingSenderId: "1053800145345",
+            appId: "1:1053800145345:web:55b006766fc80ab85dcf40"
+        };
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
@@ -426,717 +457,875 @@
 
         // State Global Aplikasi
         let currentUser = null;
-        let authMode = 'login'; // 'login' atau 'register'
-        let activeChat = null; // { id, type: 'room' | 'dm', name, subtitle, avatar }
+        let currentUserProfile = null;
+        let authMode = 'login';
+        let activeChat = null; // { id, type: 'room'|'dm', title, subtitle, avatar, targetUid }
         let sidebarFilter = 'all';
         let allRooms = [];
         let allUsers = [];
-        let messagesUnsubscribe = null;
-        let typingTimeout = null;
-        let isExplicitLogout = false;
+        let unsubMessages = null;
+        let unsubRooms = null;
+        let unsubUsers = null;
+        let unsubIncomingCalls = null;
 
-        // Daftar Emoji Populer
-        const EMOJIS = [
-            '😀','😂','🤣','😊','😍','🥰','😎','🤩','🥳','😏',
-            '😢','😭','😤','😡','🤯','😱','🤔','🤫','😴','🤒',
-            '👍','👎','👏','🙌','🤝','🙏','💪','✌️','🤞','❤️',
-            '🧡','💛','💚','💙','💜','🔥','✨','🎉','💯','✅'
-        ];
+        // State WebRTC Video Call
+        let peerConnection = null;
+        let localStream = null;
+        let remoteStream = null;
+        let activeCallDocRef = null;
+        let unsubCallDoc = null;
+        let unsubRemoteCandidates = null;
+        let incomingCallData = null;
+        let callTimerInterval = null;
+        let callSeconds = 0;
+        let isMicMuted = false;
+        let isCamOff = false;
+        let isScreenSharing = false;
 
-        // Inisialisasi Grid Emoji
-        function initEmojiGrid() {
-            const grid = document.getElementById('emoji-grid');
-            grid.innerHTML = EMOJIS.map(emoji => `
-                <button type="button" onclick="insertEmoji('${emoji}')" class="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-center">
-                    ${emoji}
-                </button>
-            `).join('');
-        }
-        initEmojiGrid();
+        const rtcServers = {
+            iceServers: [
+                { urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }
+            ]
+        };
 
-        // Fungsi Notifikasi Toast (Pengganti alert)
-        window.showToast = function(message, type = 'info') {
+        const BASE_PATH = `artifacts/${appId}/public/data`;
+        const EMOJIS = ['😀','😂','🥰','😎','🤔','😭','😡','👍','👎','🙏','🔥','❤️','🎉','✨','💯','🤝','👋','🥳','😴','🤩','😱','🤣','😇','🙌','💪','☕','🍕','🚀','💻','📱'];
+
+        // ==========================================
+        // UTILITAS UI & NOTIFIKASI
+        // ==========================================
+        window.showToast = (msg, type = 'info') => {
             const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
+            const el = document.createElement('div');
             const colors = {
+                info: 'bg-slate-800 text-white',
                 success: 'bg-emerald-600 text-white',
-                error: 'bg-rose-600 text-white',
-                info: 'bg-slate-800 text-white'
+                error: 'bg-rose-600 text-white'
             };
-            const icons = {
-                success: 'fa-circle-check',
-                error: 'fa-circle-exclamation',
-                info: 'fa-circle-info'
-            };
-            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium pointer-events-auto transition-all duration-300 transform translate-y-0 opacity-100`;
-            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span class="flex-1">${message}</span>`;
-            container.appendChild(toast);
-
+            el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 pointer-events-auto transition-all duration-300`;
+            el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : type === 'success' ? 'fa-circle-check' : 'fa-circle-info'}"></i><span>${escapeHTML(msg)}</span>`;
+            container.appendChild(el);
             setTimeout(() => {
-                toast.classList.add('opacity-0', '-translate-y-2');
-                setTimeout(() => toast.remove(), 300);
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-8px)';
+                setTimeout(() => el.remove(), 300);
             }, 3500);
         };
 
-        // Helper Avatar Generator berbasis Nama
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
         function getAvatarUrl(name, bg = '10b981') {
-            const initials = (name || 'U').trim().substring(0, 2).toUpperCase();
-            return `https://placehold.co/100x100/${bg}/ffffff?text=${encodeURIComponent(initials)}`;
+            const initial = (name || 'U').trim().charAt(0).toUpperCase();
+            return `https://placehold.co/100x100/${bg}/ffffff?text=${encodeURIComponent(initial)}`;
         }
 
-        // ==========================================
-        // SISTEM AUTENTIKASI (RULE 3 COMPLIANT)
-        // ==========================================
-        async function initInitialAuth() {
-            try {
-                // Jika environment menyediakan __initial_auth_token, login otomatis terlebih dahulu
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                }
-            } catch (err) {
-                console.warn("Token awal tidak digunakan:", err.message);
-            }
+        function formatTime(ts) {
+            if (!ts) return 'Baru saja';
+            const date = ts.toDate ? ts.toDate() : new Date(ts);
+            return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
         }
-        initInitialAuth();
 
-        // Pantau Perubahan Status Login Pengguna
-        onAuthStateChanged(auth, async (user) => {
-            if (user && !isExplicitLogout) {
-                currentUser = user;
-                await syncUserProfileToFirestore(user);
-                showMainApp();
-                startRealtimeListeners();
-            } else {
-                currentUser = null;
-                showAuthScreen();
-            }
+        // Inisialisasi Grid Emoji
+        const emojiGrid = document.getElementById('emoji-grid');
+        EMOJIS.forEach(emoji => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = emoji;
+            btn.className = 'p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-center';
+            btn.onclick = () => {
+                const input = document.getElementById('message-input');
+                input.value += emoji;
+                input.focus();
+            };
+            emojiGrid.appendChild(btn);
         });
 
-        // Sinkronisasi Profil Pengguna ke Firestore (/artifacts/{appId}/public/data/users)
-        async function syncUserProfileToFirestore(user) {
-            if (!user) return;
-            const userRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid);
-            try {
-                const snap = await getDoc(userRef);
-                const defaultName = user.displayName || (user.email ? user.email.split('@')[0] : `Tamu_${user.uid.substring(0, 5)}`);
-                const avatar = user.photoURL || getAvatarUrl(defaultName);
+        window.toggleEmojiPicker = () => {
+            document.getElementById('emoji-picker').classList.toggle('hidden');
+        };
 
-                if (!snap.exists()) {
-                    await setDoc(userRef, {
-                        uid: user.uid,
-                        name: defaultName,
-                        email: user.email || 'Pengguna Tamu',
-                        avatar: avatar,
-                        bio: 'Halo! Saya menggunakan NusantaraChat.',
-                        online: true,
-                        lastSeen: Date.now()
-                    });
-                } else {
-                    await updateDoc(userRef, {
-                        online: true,
-                        lastSeen: Date.now()
-                    });
-                }
-            } catch (err) {
-                console.error("Gagal menyinkronkan profil:", err);
-            }
-        }
-
-        // Switch Tab Login / Daftar
-        window.switchAuthTab = function(mode) {
+        // ==========================================
+        // AUTENTIKASI FIREBASE
+        // ==========================================
+        window.switchAuthTab = (mode) => {
             authMode = mode;
             const tabLogin = document.getElementById('tab-login');
-            const tabRegister = document.getElementById('tab-register');
+            const tabReg = document.getElementById('tab-register');
             const fieldName = document.getElementById('field-name');
             const submitBtn = document.getElementById('auth-submit-btn');
 
             if (mode === 'login') {
                 tabLogin.className = 'flex-1 py-3.5 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 transition-colors';
-                tabRegister.className = 'flex-1 py-3.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors';
+                tabReg.className = 'flex-1 py-3.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors';
                 fieldName.classList.add('hidden');
-                document.getElementById('auth-name').required = false;
                 submitBtn.innerHTML = '<span>Masuk Sekarang</span><i class="fa-solid fa-arrow-right text-xs"></i>';
             } else {
-                tabRegister.className = 'flex-1 py-3.5 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 transition-colors';
+                tabReg.className = 'flex-1 py-3.5 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 transition-colors';
                 tabLogin.className = 'flex-1 py-3.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors';
                 fieldName.classList.remove('hidden');
-                document.getElementById('auth-name').required = true;
-                submitBtn.innerHTML = '<span>Buat Akun Baru</span><i class="fa-solid fa-user-plus text-xs"></i>';
+                submitBtn.innerHTML = '<span>Daftar Akun Baru</span><i class="fa-solid fa-user-plus text-xs"></i>';
             }
         };
 
-        // Handler Login / Daftar Email & Password
-        window.handleEmailAuth = async function(e) {
+        window.handleEmailAuth = async (e) => {
             e.preventDefault();
             const email = document.getElementById('auth-email').value.trim();
             const password = document.getElementById('auth-password').value;
             const name = document.getElementById('auth-name').value.trim();
-            const btn = document.getElementById('auth-submit-btn');
-
-            btn.disabled = true;
-            btn.classList.add('opacity-70');
-            isExplicitLogout = false;
 
             try {
-                if (authMode === 'login') {
+                if (authMode === 'register') {
+                    const displayName = name || email.split('@')[0];
+                    const cred = await createUserWithEmailAndPassword(auth, email, password);
+                    await updateProfile(cred.user, { displayName });
+                    await syncUserProfile(cred.user, displayName);
+                    showToast('Pendaftaran berhasil! Selamat datang di RITECH07.', 'success');
+                } else {
                     await signInWithEmailAndPassword(auth, email, password);
                     showToast('Berhasil masuk!', 'success');
-                } else {
-                    const cred = await createUserWithEmailAndPassword(auth, email, password);
-                    const displayName = name || email.split('@')[0];
-                    await updateProfile(cred.user, {
-                        displayName: displayName,
-                        photoURL: getAvatarUrl(displayName)
-                    });
-                    await syncUserProfileToFirestore(cred.user);
-                    showToast('Akun berhasil dibuat!', 'success');
                 }
-            } catch (error) {
-                console.error(error);
-                let msg = 'Terjadi kesalahan autentikasi.';
-                if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
-                    msg = 'Email atau kata sandi salah.';
-                } else if (error.code === 'auth/email-already-in-use') {
-                    msg = 'Email sudah terdaftar. Silakan masuk.';
-                } else if (error.code === 'auth/weak-password') {
-                    msg = 'Kata sandi minimal 6 karakter.';
-                } else if (error.code === 'auth/operation-not-allowed') {
-                    msg = 'Login email belum diaktifkan di server. Gunakan Mode Tamu!';
-                }
-                showToast(msg, 'error');
-            } finally {
-                btn.disabled = false;
-                btn.classList.remove('opacity-70');
+            } catch (err) {
+                showToast('Gagal autentikasi: ' + err.message, 'error');
             }
         };
 
-        // Handler Login Google
-        window.handleGoogleAuth = async function() {
-            isExplicitLogout = false;
+        window.handleGoogleAuth = async () => {
             try {
                 const provider = new GoogleAuthProvider();
-                await signInWithPopup(auth, provider);
+                const res = await signInWithPopup(auth, provider);
+                await syncUserProfile(res.user);
                 showToast('Berhasil masuk dengan Google!', 'success');
-            } catch (error) {
-                console.error(error);
-                showToast('Gagal login Google (Mungkin diblokir browser/iframe). Coba Mode Tamu!', 'error');
+            } catch (err) {
+                showToast('Gagal login Google: ' + err.message, 'error');
             }
         };
 
-        // Handler Login Tamu (Anonymous Auth)
-        window.handleGuestAuth = async function() {
-            isExplicitLogout = false;
+        window.handleGuestAuth = async () => {
             try {
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && !auth.currentUser) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
+                const res = await signInAnonymously(auth);
+                const guestName = 'Tamu_' + Math.floor(1000 + Math.random() * 9000);
+                await updateProfile(res.user, { displayName: guestName });
+                await syncUserProfile(res.user, guestName);
+                showToast('Masuk sebagai ' + guestName, 'success');
+            } catch (err) {
+                showToast('Gagal masuk mode tamu: ' + err.message, 'error');
+            }
+        };
+
+        window.handleLogout = async () => {
+            try {
+                if (currentUser) {
+                    await updateDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
+                        online: false,
+                        lastSeen: serverTimestamp()
+                    }).catch(() => {});
                 }
-                showToast('Masuk sebagai Tamu berhasil!', 'success');
-            } catch (error) {
-                console.error(error);
-                showToast('Gagal masuk mode tamu: ' + error.message, 'error');
-            }
-        };
-
-        // Handler Logout
-        window.handleLogout = async function() {
-            if (!currentUser) return;
-            try {
-                const userRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid);
-                await updateDoc(userRef, { online: false, lastSeen: Date.now() }).catch(() => {});
-                isExplicitLogout = true;
+                if (unsubMessages) unsubMessages();
+                if (unsubRooms) unsubRooms();
+                if (unsubUsers) unsubUsers();
+                if (unsubIncomingCalls) unsubIncomingCalls();
                 await signOut(auth);
-                if (messagesUnsubscribe) messagesUnsubscribe();
-                activeChat = null;
                 showToast('Anda telah keluar.', 'info');
-            } catch (error) {
-                console.error(error);
+            } catch (err) {
+                showToast('Gagal keluar: ' + err.message, 'error');
             }
         };
 
-        function showMainApp() {
-            document.getElementById('auth-screen').classList.add('hidden');
-            document.getElementById('main-app').classList.remove('hidden');
+        async function syncUserProfile(user, overrideName = null) {
+            const userRef = doc(db, `${BASE_PATH}/users`, user.uid);
+            const snap = await getDoc(userRef);
+            const name = overrideName || user.displayName || (user.email ? user.email.split('@')[0] : 'Pengguna RITECH07');
+            const avatar = user.photoURL || getAvatarUrl(name);
+
+            if (!snap.exists()) {
+                const newProfile = {
+                    uid: user.uid,
+                    name,
+                    email: user.email || 'Akun Tamu',
+                    avatar,
+                    bio: 'Halo! Saya menggunakan RITECH07',
+                    online: true,
+                    lastSeen: serverTimestamp()
+                };
+                await setDoc(userRef, newProfile);
+                currentUserProfile = newProfile;
+            } else {
+                const data = snap.data();
+                await updateDoc(userRef, {
+                    online: true,
+                    lastSeen: serverTimestamp()
+                });
+                currentUserProfile = { ...data, online: true };
+            }
+            updateMyProfileUI();
         }
 
-        function showAuthScreen() {
-            document.getElementById('main-app').classList.add('hidden');
-            document.getElementById('auth-screen').classList.remove('hidden');
+        function updateMyProfileUI() {
+            if (!currentUserProfile) return;
+            document.getElementById('my-name').textContent = currentUserProfile.name;
+            document.getElementById('my-status-text').textContent = currentUserProfile.bio || 'Online';
+            const avatarEl = document.getElementById('my-avatar');
+            avatarEl.src = currentUserProfile.avatar || getAvatarUrl(currentUserProfile.name);
+            avatarEl.onerror = () => { avatarEl.src = getAvatarUrl(currentUserProfile.name); };
         }
 
+        // Listener Status Auth
+        onAuthStateChanged(auth, async (user) => {
+            currentUser = user;
+            if (user) {
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                await syncUserProfile(user);
+                await ensureDefaultRooms();
+                listenRooms();
+                listenUsers();
+                listenIncomingCalls();
+            } else {
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('main-app').classList.add('hidden');
+                activeChat = null;
+            }
+        });
+
         // ==========================================
-        // LISTENER REAL-TIME FIRESTORE (ROOMS & USERS)
+        // PROFIL & RUANG OBROLAN FIRESTORE
         // ==========================================
+        window.openProfileModal = () => {
+            if (!currentUserProfile) return;
+            document.getElementById('modal-profile-avatar').src = currentUserProfile.avatar || getAvatarUrl(currentUserProfile.name);
+            document.getElementById('modal-profile-email').textContent = currentUserProfile.email;
+            document.getElementById('edit-profile-name').value = currentUserProfile.name;
+            document.getElementById('edit-profile-bio').value = currentUserProfile.bio || '';
+            document.getElementById('profile-modal').classList.remove('hidden');
+        };
+        window.closeProfileModal = () => document.getElementById('profile-modal').classList.add('hidden');
+
+        window.handleUpdateProfile = async (e) => {
+            e.preventDefault();
+            const newName = document.getElementById('edit-profile-name').value.trim();
+            const newBio = document.getElementById('edit-profile-bio').value.trim();
+            if (!newName || !currentUser) return;
+
+            try {
+                const newAvatar = currentUser.photoURL || getAvatarUrl(newName);
+                await updateDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
+                    name: newName,
+                    bio: newBio || 'Online',
+                    avatar: newAvatar
+                });
+                currentUserProfile.name = newName;
+                currentUserProfile.bio = newBio || 'Online';
+                currentUserProfile.avatar = newAvatar;
+                updateMyProfileUI();
+                closeProfileModal();
+                showToast('Profil berhasil diperbarui!', 'success');
+            } catch (err) {
+                showToast('Gagal memperbarui profil: ' + err.message, 'error');
+            }
+        };
+
         async function ensureDefaultRooms() {
-            if (!currentUser) return;
-            const roomsRef = collection(db, 'artifacts', appId, 'public', 'data', 'rooms');
-            const defaultRooms = [
-                { id: 'room-umum', name: 'Obrolan Umum', desc: 'Diskusi santai untuk semua anggota', avatar: getAvatarUrl('UM', '059669') },
-                { id: 'room-teknologi', name: 'Teknologi & Coding', desc: 'Berbagi ilmu pemrograman & gadget', avatar: getAvatarUrl('TK', '0284c7') },
-                { id: 'room-kuliner', name: 'Kuliner Nusantara', desc: 'Rekomendasi makanan enak di sekitar kita', avatar: getAvatarUrl('KN', 'd97706') }
+            const defaults = [
+                { id: 'umum', name: 'Obrolan Umum', desc: 'Ruang diskusi santai semua pengguna RITECH07' },
+                { id: 'teknologi', name: 'Teknologi & Coding', desc: 'Bahas pemrograman, AI, dan dunia IT' },
+                { id: 'santai', name: 'Diskusi Santai', desc: 'Ngobrol bebas, hobi, dan hiburan' }
             ];
-            for (const r of defaultRooms) {
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', r.id);
-                const snap = await getDoc(docRef);
+            for (const r of defaults) {
+                const ref = doc(db, `${BASE_PATH}/rooms`, r.id);
+                const snap = await getDoc(ref);
                 if (!snap.exists()) {
-                    await setDoc(docRef, {
+                    await setDoc(ref, {
                         name: r.name,
                         desc: r.desc,
-                        avatar: r.avatar,
-                        createdAt: Date.now()
+                        createdAt: serverTimestamp()
                     });
                 }
             }
         }
 
-        function startRealtimeListeners() {
-            if (!currentUser) return;
-            ensureDefaultRooms();
+        window.openNewRoomModal = () => document.getElementById('new-room-modal').classList.remove('hidden');
+        window.closeNewRoomModal = () => document.getElementById('new-room-modal').classList.add('hidden');
 
-            // 1. Pantau Daftar Pengguna (RULE 1 & RULE 2: Simple collection query)
-            const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'users');
-            onSnapshot(usersCol, (snapshot) => {
-                allUsers = [];
-                snapshot.forEach(docSnap => {
-                    const data = docSnap.data();
-                    if (data.uid === currentUser.uid) {
-                        // Perbarui UI Profil Saya di Header Sidebar
-                        document.getElementById('my-name').textContent = data.name;
-                        document.getElementById('my-avatar').src = data.avatar || getAvatarUrl(data.name);
-                        document.getElementById('my-status-text').textContent = data.bio || 'Online';
-                        
-                        // Simpan ke state lokal untuk modal profil
-                        currentUser.customName = data.name;
-                        currentUser.customBio = data.bio;
-                        currentUser.customAvatar = data.avatar;
-                    } else {
-                        allUsers.push(data);
-                    }
-                });
-                // Urutkan pengguna: yang online di atas
-                allUsers.sort((a, b) => (b.online === true ? 1 : 0) - (a.online === true ? 1 : 0));
-                renderSidebar();
-            }, (err) => {
-                console.error("Error listener users:", err);
-            });
-
-            // 2. Pantau Daftar Ruang Obrolan Publik
-            const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms');
-            onSnapshot(roomsCol, (snapshot) => {
-                allRooms = [];
-                snapshot.forEach(docSnap => {
-                    allRooms.push({ id: docSnap.id, ...docSnap.data() });
-                });
-                allRooms.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-                renderSidebar();
-            }, (err) => {
-                console.error("Error listener rooms:", err);
-            });
-        }
-
-        // ==========================================
-        // RENDER SIDEBAR & FILTER
-        // ==========================================
-        window.setSidebarFilter = function(filter) {
-            sidebarFilter = filter;
-            ['all', 'rooms', 'dms'].forEach(f => {
-                const btn = document.getElementById(`filter-${f}`);
-                if (f === filter) {
-                    btn.className = 'px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 transition-colors';
-                } else {
-                    btn.className = 'px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors';
-                }
-            });
-            renderSidebar();
-        };
-
-        window.filterSidebarList = function() {
-            renderSidebar();
-        };
-
-        function renderSidebar() {
-            const keyword = document.getElementById('search-input').value.toLowerCase();
-            const sectionRooms = document.getElementById('section-rooms');
-            const sectionUsers = document.getElementById('section-users');
-            const roomsContainer = document.getElementById('rooms-container');
-            const usersContainer = document.getElementById('users-container');
-
-            // Tampilkan/sembunyikan section berdasarkan tab filter
-            sectionRooms.style.display = (sidebarFilter === 'all' || sidebarFilter === 'rooms') ? 'block' : 'none';
-            sectionUsers.style.display = (sidebarFilter === 'all' || sidebarFilter === 'dms') ? 'block' : 'none';
-
-            // Render Ruang Publik
-            const filteredRooms = allRooms.filter(r => r.name.toLowerCase().includes(keyword));
-            roomsContainer.innerHTML = filteredRooms.length ? filteredRooms.map(room => {
-                const isSelected = activeChat && activeChat.id === room.id;
-                return `
-                    <button onclick="selectChat('${room.id}', 'room')" class="w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all ${isSelected ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-slate-100'}">
-                        <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-xs">
-                            #
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center justify-between">
-                                <h4 class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(room.name)}</h4>
-                            </div>
-                            <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(room.desc || 'Ruang obrolan publik')}</p>
-                        </div>
-                    </button>
-                `;
-            }).join('') : `<p class="text-xs text-slate-400 px-3 py-2">Tidak ada ruang ditemukan.</p>`;
-
-            // Render Pengguna (Direct Messages)
-            const filteredUsers = allUsers.filter(u => (u.name || '').toLowerCase().includes(keyword));
-            const onlineCount = allUsers.filter(u => u.online).length;
-            document.getElementById('online-count-badge').textContent = `${onlineCount} Online`;
-
-            usersContainer.innerHTML = filteredUsers.length ? filteredUsers.map(u => {
-                const dmChannelId = getDmChannelId(currentUser.uid, u.uid);
-                const isSelected = activeChat && activeChat.id === dmChannelId;
-                return `
-                    <button onclick="selectChat('${u.uid}', 'dm')" class="w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all ${isSelected ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-slate-100'}">
-                        <div class="relative flex-shrink-0">
-                            <img src="${u.avatar || getAvatarUrl(u.name)}" alt="${escapeHtml(u.name)}" class="w-11 h-11 rounded-full object-cover border border-slate-200">
-                            <span class="absolute bottom-0 right-0 w-3 h-3 ${u.online ? 'bg-emerald-500' : 'bg-slate-300'} border-2 border-white rounded-full"></span>
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center justify-between">
-                                <h4 class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(u.name)}</h4>
-                                <span class="text-[10px] ${u.online ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">${u.online ? 'Online' : 'Offline'}</span>
-                            </div>
-                            <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(u.bio || 'Klik untuk mulai chat')}</p>
-                        </div>
-                    </button>
-                `;
-            }).join('') : `<p class="text-xs text-slate-400 px-3 py-2">Belum ada pengguna lain yang bergabung.</p>`;
-        }
-
-        // Membuat ID Channel DM yang konsisten antara 2 pengguna
-        function getDmChannelId(uid1, uid2) {
-            return [uid1, uid2].sort().join('_dm_');
-        }
-
-        // ==========================================
-        // MEMILIH OBROLAN & MEMUAT PESAN REAL-TIME
-        // ==========================================
-        window.selectChat = function(targetId, type) {
-            if (!currentUser) return;
-
-            if (type === 'room') {
-                const room = allRooms.find(r => r.id === targetId);
-                if (!room) return;
-                activeChat = {
-                    id: room.id,
-                    type: 'room',
-                    name: room.name,
-                    subtitle: room.desc || 'Ruang obrolan publik',
-                    avatar: room.avatar || getAvatarUrl(room.name)
-                };
-                document.getElementById('chat-header-dot').classList.add('hidden');
-                document.getElementById('chat-type-badge').textContent = 'Ruang Publik';
-            } else {
-                const targetUser = allUsers.find(u => u.uid === targetId);
-                if (!targetUser) return;
-                const dmId = getDmChannelId(currentUser.uid, targetUser.uid);
-                activeChat = {
-                    id: dmId,
-                    type: 'dm',
-                    targetUid: targetUser.uid,
-                    name: targetUser.name,
-                    subtitle: targetUser.online ? 'Online • Pesan Langsung' : 'Offline • Pesan Langsung',
-                    avatar: targetUser.avatar || getAvatarUrl(targetUser.name)
-                };
-                const dot = document.getElementById('chat-header-dot');
-                if (targetUser.online) {
-                    dot.classList.remove('hidden');
-                } else {
-                    dot.classList.add('hidden');
-                }
-                document.getElementById('chat-type-badge').textContent = 'Pesan Langsung';
-            }
-
-            // Perbarui Header Chat
-            document.getElementById('chat-header-title').textContent = activeChat.name;
-            document.getElementById('chat-header-subtitle').textContent = activeChat.subtitle;
-            document.getElementById('chat-header-avatar').src = activeChat.avatar;
-
-            // Tampilkan Jendela Chat (Responsif Mobile & Desktop)
-            document.getElementById('empty-chat-state').classList.add('hidden');
-            document.getElementById('active-chat-container').classList.remove('hidden');
-            
-            const sidebar = document.getElementById('sidebar');
-            const chatArea = document.getElementById('chat-area');
-            if (window.innerWidth < 768) {
-                sidebar.classList.add('hidden');
-                chatArea.classList.remove('hidden');
-                chatArea.classList.add('flex');
-            }
-
-            renderSidebar();
-            listenToMessages(activeChat.id);
-            listenToTypingStatus(activeChat.id);
-        };
-
-        window.closeMobileChat = function() {
-            const sidebar = document.getElementById('sidebar');
-            const chatArea = document.getElementById('chat-area');
-            sidebar.classList.remove('hidden');
-            chatArea.classList.add('hidden');
-            chatArea.classList.remove('flex');
-        };
-
-        // Mendengarkan Pesan Real-time dari Firestore
-        function listenToMessages(channelId) {
-            if (messagesUnsubscribe) {
-                messagesUnsubscribe();
-            }
-
-            const msgContainer = document.getElementById('messages-container');
-            msgContainer.innerHTML = `
-                <div class="flex justify-center py-8">
-                    <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-emerald-600"></div>
-                </div>
-            `;
-
-            // RULE 1 & RULE 2: Path publik standar tanpa orderBy() kompleks
-            const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `messages_${channelId}`);
-            
-            messagesUnsubscribe = onSnapshot(messagesCol, (snapshot) => {
-                const msgs = [];
-                snapshot.forEach(docSnap => {
-                    msgs.push({ id: docSnap.id, ...docSnap.data() });
-                });
-
-                // Urutkan pesan berdasarkan waktu di memori JavaScript
-                msgs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-                renderMessages(msgs);
-            }, (error) => {
-                console.error("Gagal memuat pesan:", error);
-                showToast('Gagal memuat pesan real-time.', 'error');
-            });
-        }
-
-        function renderMessages(messages) {
-            const container = document.getElementById('messages-container');
-            if (messages.length === 0) {
-                container.innerHTML = `
-                    <div class="flex flex-col items-center justify-center h-full text-center p-6">
-                        <div class="bg-white/80 backdrop-blur-xs px-4 py-3 rounded-2xl shadow-xs border border-slate-200/60 max-w-xs">
-                            <p class="text-xs text-slate-600 font-medium">Belum ada pesan di sini. Mulai percakapan dengan mengirim salam! 👋</p>
-                        </div>
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = messages.map(msg => {
-                const isMe = msg.senderId === currentUser.uid;
-                const timeStr = formatTime(msg.timestamp);
-                
-                if (isMe) {
-                    return `
-                        <div class="flex justify-end message-anim">
-                            <div class="max-w-[80%] sm:max-w-[68%] bg-emerald-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 shadow-sm">
-                                <p class="text-sm leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</p>
-                                <div class="flex items-center justify-end gap-1 mt-1 text-[10px] text-emerald-100">
-                                    <span>${timeStr}</span>
-                                    <i class="fa-solid fa-check-double text-[9px]"></i>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                } else {
-                    return `
-                        <div class="flex items-end gap-2.5 message-anim">
-                            <img src="${msg.senderAvatar || getAvatarUrl(msg.senderName)}" alt="${escapeHtml(msg.senderName)}" class="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-white shadow-xs">
-                            <div class="max-w-[80%] sm:max-w-[68%] bg-white text-slate-800 rounded-2xl rounded-tl-sm px-4 py-2.5 shadow-sm border border-slate-100">
-                                ${activeChat.type === 'room' ? `<p class="text-[11px] font-bold text-emerald-600 mb-0.5">${escapeHtml(msg.senderName)}</p>` : ''}
-                                <p class="text-sm leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</p>
-                                <div class="flex items-center justify-end mt-1 text-[10px] text-slate-400">
-                                    <span>${timeStr}</span>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }
-            }).join('');
-
-            // Gulir otomatis ke pesan terbaru
-            container.scrollTop = container.scrollHeight;
-        }
-
-        // ==========================================
-        // MENGIRIM PESAN & INDIKATOR MENGETIK
-        // ==========================================
-        window.handleSendMessage = async function(e) {
+        window.handleCreateRoom = async (e) => {
             e.preventDefault();
-            if (!currentUser || !activeChat) return;
-
-            const input = document.getElementById('message-input');
-            const text = input.value.trim();
-            if (!text) return;
-
-            input.value = '';
-            document.getElementById('emoji-picker').classList.add('hidden');
-            clearTypingStatus();
-
-            try {
-                const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `messages_${activeChat.id}`);
-                await addDoc(messagesCol, {
-                    text: text,
-                    senderId: currentUser.uid,
-                    senderName: currentUser.customName || currentUser.displayName || 'Pengguna',
-                    senderAvatar: currentUser.customAvatar || currentUser.photoURL || getAvatarUrl(currentUser.customName || 'U'),
-                    timestamp: Date.now()
-                });
-            } catch (error) {
-                console.error("Gagal mengirim pesan:", error);
-                showToast('Gagal mengirim pesan.', 'error');
-            }
-        };
-
-        // Indikator Pengetikan Real-time
-        window.handleTypingEvent = function() {
-            if (!currentUser || !activeChat) return;
-            const typingRef = doc(db, 'artifacts', appId, 'public', 'data', 'typing', activeChat.id);
-            
-            setDoc(typingRef, {
-                userId: currentUser.uid,
-                userName: currentUser.customName || currentUser.displayName || 'Seseorang',
-                updatedAt: Date.now()
-            }).catch(() => {});
-
-            clearTimeout(typingTimeout);
-            typingTimeout = setTimeout(clearTypingStatus, 2500);
-        };
-
-        function clearTypingStatus() {
-            if (!currentUser || !activeChat) return;
-            const typingRef = doc(db, 'artifacts', appId, 'public', 'data', 'typing', activeChat.id);
-            setDoc(typingRef, { userId: null, updatedAt: 0 }).catch(() => {});
-        }
-
-        let typingUnsubscribe = null;
-        function listenToTypingStatus(channelId) {
-            if (typingUnsubscribe) typingUnsubscribe();
-            const typingRef = doc(db, 'artifacts', appId, 'public', 'data', 'typing', channelId);
-            const indicator = document.getElementById('typing-indicator');
-            const typingText = document.getElementById('typing-text');
-
-            typingUnsubscribe = onSnapshot(typingRef, (snap) => {
-                if (snap.exists()) {
-                    const data = snap.data();
-                    const isRecent = (Date.now() - (data.updatedAt || 0)) < 4000;
-                    if (data.userId && data.userId !== currentUser.uid && isRecent) {
-                        typingText.textContent = `${data.userName} sedang mengetik...`;
-                        indicator.classList.remove('hidden');
-                        return;
-                    }
-                }
-                indicator.classList.add('hidden');
-            }, () => {});
-        }
-
-        // ==========================================
-        // EMOJI PICKER & MODAL AKSI
-        // ==========================================
-        window.toggleEmojiPicker = function() {
-            const picker = document.getElementById('emoji-picker');
-            picker.classList.toggle('hidden');
-        };
-
-        window.insertEmoji = function(emoji) {
-            const input = document.getElementById('message-input');
-            input.value += emoji;
-            input.focus();
-        };
-
-        // Modal Buat Ruang Baru
-        window.openNewRoomModal = function() {
-            document.getElementById('new-room-modal').classList.remove('hidden');
-        };
-        window.closeNewRoomModal = function() {
-            document.getElementById('new-room-modal').classList.add('hidden');
-        };
-        window.handleCreateRoom = async function(e) {
-            e.preventDefault();
-            if (!currentUser) return;
             const name = document.getElementById('new-room-name').value.trim();
             const desc = document.getElementById('new-room-desc').value.trim();
             if (!name) return;
 
             try {
-                const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms');
-                const docRef = await addDoc(roomsCol, {
-                    name: name,
-                    desc: desc || 'Ruang obrolan publik',
-                    avatar: getAvatarUrl(name, '0d9488'),
+                await addDoc(collection(db, `${BASE_PATH}/rooms`), {
+                    name,
+                    desc: desc || 'Ruang obrolan publik RITECH07',
                     createdBy: currentUser.uid,
-                    createdAt: Date.now()
+                    createdAt: serverTimestamp()
                 });
                 document.getElementById('new-room-name').value = '';
                 document.getElementById('new-room-desc').value = '';
                 closeNewRoomModal();
-                showToast(`Ruang "${name}" berhasil dibuat!`, 'success');
-                setTimeout(() => selectChat(docRef.id, 'room'), 300);
+                showToast('Ruang obrolan berhasil dibuat!', 'success');
             } catch (err) {
-                console.error(err);
-                showToast('Gagal membuat ruang baru.', 'error');
+                showToast('Gagal membuat ruang: ' + err.message, 'error');
             }
         };
 
-        // Modal Pengaturan Profil
-        window.openProfileModal = function() {
-            if (!currentUser) return;
-            document.getElementById('profile-name-input').value = currentUser.customName || currentUser.displayName || '';
-            document.getElementById('profile-bio-input').value = currentUser.customBio || '';
-            document.getElementById('modal-avatar-preview').src = currentUser.customAvatar || getAvatarUrl(currentUser.customName || 'U');
-            document.getElementById('modal-user-id').textContent = `ID: ${currentUser.uid}`;
-            document.getElementById('profile-modal').classList.remove('hidden');
-        };
-        window.closeProfileModal = function() {
-            document.getElementById('profile-modal').classList.add('hidden');
-        };
-        window.handleUpdateProfile = async function(e) {
-            e.preventDefault();
-            if (!currentUser) return;
-            const newName = document.getElementById('profile-name-input').value.trim();
-            const newBio = document.getElementById('profile-bio-input').value.trim();
-            if (!newName) return;
-
-            try {
-                const newAvatar = currentUser.photoURL || getAvatarUrl(newName);
-                const userRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid);
-                await updateDoc(userRef, {
-                    name: newName,
-                    bio: newBio,
-                    avatar: newAvatar
-                });
-                closeProfileModal();
-                showToast('Profil berhasil diperbarui!', 'success');
-            } catch (err) {
-                console.error(err);
-                showToast('Gagal memperbarui profil.', 'error');
-            }
-        };
-
-        // ==========================================
-        // UTILITAS PEMFORMATAN
-        // ==========================================
-        function formatTime(timestamp) {
-            if (!timestamp) return '';
-            const date = new Date(timestamp);
-            return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        function listenRooms() {
+            if (unsubRooms) unsubRooms();
+            unsubRooms = onSnapshot(collection(db, `${BASE_PATH}/rooms`), (snap) => {
+                allRooms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderSidebarLists();
+            });
         }
 
-        function escapeHtml(str) {
-            if (!str) return '';
-            return str
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
+        function listenUsers() {
+            if (unsubUsers) unsubUsers();
+            unsubUsers = onSnapshot(collection(db, `${BASE_PATH}/users`), (snap) => {
+                allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.uid !== currentUser.uid);
+                const onlineCount = allUsers.filter(u => u.online).length;
+                document.getElementById('online-count-badge').textContent = `${onlineCount} Online`;
+                renderSidebarLists();
+            });
+        }
+
+        window.setSidebarFilter = (filter) => {
+            sidebarFilter = filter;
+            ['all', 'rooms', 'dms'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                btn.className = f === filter
+                    ? 'px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 transition-colors'
+                    : 'px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors';
+            });
+            document.getElementById('section-rooms').classList.toggle('hidden', filter === 'dms');
+            document.getElementById('section-users').classList.toggle('hidden', filter === 'rooms');
+        };
+
+        window.filterSidebarList = () => renderSidebarLists();
+
+        function renderSidebarLists() {
+            const query = (document.getElementById('search-input').value || '').toLowerCase();
+
+            // Render Rooms
+            const roomsContainer = document.getElementById('rooms-container');
+            roomsContainer.innerHTML = '';
+            allRooms
+                .filter(r => r.name.toLowerCase().includes(query) || (r.desc && r.desc.toLowerCase().includes(query)))
+                .forEach(room => {
+                    const isSelected = activeChat && activeChat.id === room.id;
+                    const div = document.createElement('div');
+                    div.className = `flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${isSelected ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-slate-50'}`;
+                    div.onclick = () => selectChat({
+                        id: room.id,
+                        type: 'room',
+                        title: room.name,
+                        subtitle: room.desc || 'Ruang Obrolan Publik',
+                        avatar: getAvatarUrl(room.name, '0d9488')
+                    });
+                    div.innerHTML = `
+                        <div class="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-xs">
+                            #
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h4 class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(room.name)}</h4>
+                            <p class="text-xs text-slate-500 truncate">${escapeHTML(room.desc || 'Ruang publik')}</p>
+                        </div>
+                    `;
+                    roomsContainer.appendChild(div);
+                });
+
+            // Render Users (DM)
+            const usersContainer = document.getElementById('users-container');
+            usersContainer.innerHTML = '';
+            const filteredUsers = allUsers.filter(u => (u.name || '').toLowerCase().includes(query));
+
+            if (filteredUsers.length === 0) {
+                usersContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada pengguna lain terdaftar.</p>`;
+                return;
+            }
+
+            filteredUsers.forEach(u => {
+                const dmId = [currentUser.uid, u.uid].sort().join('_');
+                const isSelected = activeChat && activeChat.id === dmId;
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between gap-2 p-2.5 rounded-2xl cursor-pointer transition-all ${isSelected ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-slate-50'}`;
+                div.onclick = () => selectChat({
+                    id: dmId,
+                    type: 'dm',
+                    title: u.name,
+                    subtitle: u.online ? 'Online • Siap Video Call' : (u.bio || 'Offline'),
+                    avatar: u.avatar || getAvatarUrl(u.name),
+                    targetUid: u.uid,
+                    online: u.online
+                });
+
+                div.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="relative flex-shrink-0">
+                            <img src="${escapeHTML(u.avatar || getAvatarUrl(u.name))}" onerror="this.src='${getAvatarUrl(u.name)}'" alt="User" class="w-11 h-11 rounded-full object-cover border border-slate-200">
+                            <span class="absolute bottom-0 right-0 w-3 h-3 ${u.online ? 'bg-emerald-500' : 'bg-slate-300'} border-2 border-white rounded-full"></span>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h4 class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(u.name)}</h4>
+                            <p class="text-xs ${u.online ? 'text-emerald-600 font-medium' : 'text-slate-400'} truncate">${escapeHTML(u.bio || (u.online ? 'Online' : 'Offline'))}</p>
+                        </div>
+                    </div>
+                    <button type="button" title="Video Call Cepat" class="quick-vc-btn p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-100/70 rounded-xl transition-colors flex-shrink-0">
+                        <i class="fa-solid fa-video text-sm"></i>
+                    </button>
+                `;
+
+                const vcBtn = div.querySelector('.quick-vc-btn');
+                vcBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    selectChat({
+                        id: dmId,
+                        type: 'dm',
+                        title: u.name,
+                        subtitle: u.online ? 'Online' : 'Offline',
+                        avatar: u.avatar || getAvatarUrl(u.name),
+                        targetUid: u.uid,
+                        online: u.online
+                    });
+                    startCall('video');
+                };
+
+                usersContainer.appendChild(div);
+            });
+        }
+
+        // ==========================================
+        // OBROLAN REAL-TIME (KIRIM & TERIMA PESAN)
+        // ==========================================
+        function selectChat(chatObj) {
+            activeChat = chatObj;
+            renderSidebarLists();
+
+            // Tampilkan area chat pada mobile
+            document.getElementById('sidebar').classList.add('hidden', 'md:flex');
+            document.getElementById('chat-area').classList.remove('hidden');
+            document.getElementById('chat-area').classList.add('flex');
+
+            document.getElementById('empty-chat-state').classList.add('hidden');
+            document.getElementById('active-chat-container').classList.remove('hidden');
+
+            document.getElementById('chat-header-title').textContent = chatObj.title;
+            document.getElementById('chat-header-subtitle').textContent = chatObj.subtitle;
+            const headerAvatar = document.getElementById('chat-header-avatar');
+            headerAvatar.src = chatObj.avatar;
+            headerAvatar.onerror = () => { headerAvatar.src = getAvatarUrl(chatObj.title); };
+
+            const onlineDot = document.getElementById('chat-header-online-dot');
+            const callBtns = document.getElementById('call-action-buttons');
+            const badge = document.getElementById('chat-type-badge');
+
+            if (chatObj.type === 'dm') {
+                onlineDot.classList.toggle('hidden', !chatObj.online);
+                callBtns.classList.remove('hidden');
+                callBtns.classList.add('flex');
+                badge.textContent = 'Pesan Langsung';
+            } else {
+                onlineDot.classList.add('hidden');
+                callBtns.classList.add('hidden');
+                callBtns.classList.remove('flex');
+                badge.textContent = 'Ruang Publik';
+            }
+
+            listenMessages(chatObj.id);
+        }
+
+        window.closeMobileChat = () => {
+            document.getElementById('sidebar').classList.remove('hidden');
+            document.getElementById('chat-area').classList.add('hidden');
+            document.getElementById('chat-area').classList.remove('flex');
+        };
+
+        function listenMessages(chatId) {
+            if (unsubMessages) unsubMessages();
+            const container = document.getElementById('messages-container');
+            container.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Memuat percakapan...</div>`;
+
+            const msgsRef = collection(db, `${BASE_PATH}/chats/${chatId}/messages`);
+            unsubMessages = onSnapshot(msgsRef, (snap) => {
+                const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                // Urutkan berdasarkan waktu di sisi klien
+                msgs.sort((a, b) => {
+                    const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Date.now();
+                    const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Date.now();
+                    return tA - tB;
+                });
+
+                container.innerHTML = '';
+                if (msgs.length === 0) {
+                    container.innerHTML = `
+                        <div class="flex flex-col items-center justify-center h-full text-center p-6">
+                            <span class="bg-white/90 backdrop-blur-xs text-slate-500 text-xs px-4 py-2 rounded-full shadow-xs border border-slate-200">
+                                Belum ada pesan. Mulai obrolan pertama Anda sekarang! 👋
+                            </span>
+                        </div>
+                    `;
+                    return;
+                }
+
+                msgs.forEach(m => {
+                    const isMe = m.senderId === currentUser.uid;
+                    const row = document.createElement('div');
+                    row.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'} message-anim`;
+
+                    const senderLabel = !isMe && activeChat.type === 'room'
+                        ? `<span class="text-[11px] font-semibold text-emerald-700 mb-0.5 px-1">${escapeHTML(m.senderName || 'Pengguna')}</span>`
+                        : '';
+
+                    row.innerHTML = `
+                        ${senderLabel}
+                        <div class="max-w-[82%] sm:max-w-[70%] px-3.5 py-2 rounded-2xl shadow-xs text-sm leading-relaxed break-words ${
+                            isMe
+                                ? 'bg-emerald-600 text-white rounded-br-sm'
+                                : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm'
+                        }">
+                            <p>${escapeHTML(m.text)}</p>
+                            <div class="text-[10px] mt-1 flex items-center justify-end gap-1 ${isMe ? 'text-emerald-100' : 'text-slate-400'}">
+                                <span>${formatTime(m.createdAt)}</span>
+                                ${isMe ? '<i class="fa-solid fa-check-double text-[9px]"></i>' : ''}
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(row);
+                });
+
+                container.scrollTop = container.scrollHeight;
+            });
+        }
+
+        window.handleSendMessage = async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('message-input');
+            const text = input.value.trim();
+            if (!text || !activeChat || !currentUser) return;
+
+            input.value = '';
+            document.getElementById('emoji-picker').classList.add('hidden');
+
+            try {
+                await addDoc(collection(db, `${BASE_PATH}/chats/${activeChat.id}/messages`), {
+                    text,
+                    senderId: currentUser.uid,
+                    senderName: currentUserProfile?.name || 'Pengguna',
+                    createdAt: serverTimestamp()
+                });
+            } catch (err) {
+                showToast('Gagal mengirim pesan: ' + err.message, 'error');
+            }
+        };
+
+        // ==========================================
+        // FITUR VIDEO CALL (VC) & SUARA WEBRTC
+        // ==========================================
+        function listenIncomingCalls() {
+            if (unsubIncomingCalls) unsubIncomingCalls();
+            const callsRef = collection(db, `${BASE_PATH}/calls`);
+            unsubIncomingCalls = onSnapshot(callsRef, (snap) => {
+                snap.docChanges().forEach(change => {
+                    if (change.type === 'added' || change.type === 'modified') {
+                        const data = change.doc.data();
+                        if (data.calleeId === currentUser.uid && data.status === 'ringing' && !peerConnection) {
+                            incomingCallData = { id: change.doc.id, ...data };
+                            document.getElementById('incoming-caller-name').textContent = data.callerName || 'Pengguna RITECH07';
+                            document.getElementById('incoming-caller-avatar').src = data.callerAvatar || getAvatarUrl(data.callerName);
+                            document.getElementById('incoming-call-type-label').innerHTML = data.callType === 'audio'
+                                ? '<i class="fa-solid fa-phone"></i> Panggilan Suara Masuk'
+                                : '<i class="fa-solid fa-video"></i> Panggilan Video Masuk';
+                            document.getElementById('incoming-call-modal').classList.remove('hidden');
+                        }
+                        if (incomingCallData && change.doc.id === incomingCallData.id && (data.status === 'ended' || data.status === 'rejected')) {
+                            document.getElementById('incoming-call-modal').classList.add('hidden');
+                            incomingCallData = null;
+                        }
+                    }
+                });
+            });
+        }
+
+        async function setupMediaStreams(callType) {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: callType === 'video',
+                    audio: true
+                });
+            } catch (err) {
+                showToast('Izin kamera/mikrofon tidak tersedia, mencoba mode suara saja...', 'info');
+                localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+            }
+
+            const localVideo = document.getElementById('local-video');
+            localVideo.srcObject = localStream;
+            isCamOff = callType !== 'video' || localStream.getVideoTracks().length === 0;
+            isMicMuted = false;
+            updateCallControlIcons();
+
+            remoteStream = new MediaStream();
+            const remoteVideo = document.getElementById('remote-video');
+            remoteVideo.srcObject = remoteStream;
+
+            peerConnection = new RTCPeerConnection(rtcServers);
+            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+            peerConnection.ontrack = (event) => {
+                event.streams[0].getTracks().forEach(track => remoteStream.addTrack(track));
+                if (remoteStream.getVideoTracks().length > 0) {
+                    document.getElementById('remote-video-placeholder').classList.add('hidden');
+                }
+            };
+
+            peerConnection.onconnectionstatechange = () => {
+                if (!peerConnection) return;
+                const state = peerConnection.connectionState;
+                if (state === 'connected') {
+                    document.getElementById('vc-status-text').textContent = 'Terhubung';
+                    document.getElementById('vc-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+                    startCallTimer();
+                } else if (state === 'disconnected' || state === 'failed' || state === 'closed') {
+                    endCall(false);
+                }
+            };
+        }
+
+        window.startCall = async (callType = 'video') => {
+            if (!activeChat || activeChat.type !== 'dm' || !activeChat.targetUid) {
+                showToast('Pilih obrolan pribadi (DM) untuk memulai panggilan.', 'info');
+                return;
+            }
+
+            try {
+                openVideoCallUI(activeChat.title, activeChat.avatar, 'Memanggil...');
+                await setupMediaStreams(callType);
+
+                activeCallDocRef = doc(collection(db, `${BASE_PATH}/calls`));
+                const callerCandidatesCol = collection(activeCallDocRef, 'callerCandidates');
+                const calleeCandidatesCol = collection(activeCallDocRef, 'calleeCandidates');
+
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        addDoc(callerCandidatesCol, event.candidate.toJSON());
+                    }
+                };
+
+                const offerDescription = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offerDescription);
+
+                await setDoc(activeCallDocRef, {
+                    callerId: currentUser.uid,
+                    callerName: currentUserProfile?.name || 'Pengguna',
+                    callerAvatar: currentUserProfile?.avatar || getAvatarUrl(currentUserProfile?.name),
+                    calleeId: activeChat.targetUid,
+                    calleeName: activeChat.title,
+                    callType,
+                    status: 'ringing',
+                    offer: { type: offerDescription.type, sdp: offerDescription.sdp },
+                    createdAt: serverTimestamp()
+                });
+
+                unsubCallDoc = onSnapshot(activeCallDocRef, async (snapshot) => {
+                    const data = snapshot.data();
+                    if (!data) return;
+                    if (!peerConnection.currentRemoteDescription && data.answer) {
+                        const answerDesc = new RTCSessionDescription(data.answer);
+                        await peerConnection.setRemoteDescription(answerDesc);
+                    }
+                    if (data.status === 'rejected') {
+                        showToast('Panggilan ditolak oleh ' + activeChat.title, 'info');
+                        endCall(false);
+                    } else if (data.status === 'ended') {
+                        showToast('Panggilan diakhiri.', 'info');
+                        endCall(false);
+                    }
+                });
+
+                unsubRemoteCandidates = onSnapshot(calleeCandidatesCol, (snapshot) => {
+                    snapshot.docChanges().forEach(async (change) => {
+                        if (change.type === 'added' && peerConnection) {
+                            await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data())).catch(() => {});
+                        }
+                    });
+                });
+            } catch (err) {
+                showToast('Gagal memulai panggilan: ' + err.message, 'error');
+                endCall(true);
+            }
+        };
+
+        window.acceptIncomingCall = async () => {
+            if (!incomingCallData) return;
+            const callData = incomingCallData;
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            incomingCallData = null;
+
+            try {
+                openVideoCallUI(callData.callerName, callData.callerAvatar, 'Menghubungkan...');
+                await setupMediaStreams(callData.callType || 'video');
+
+                activeCallDocRef = doc(db, `${BASE_PATH}/calls`, callData.id);
+                const callerCandidatesCol = collection(activeCallDocRef, 'callerCandidates');
+                const calleeCandidatesCol = collection(activeCallDocRef, 'calleeCandidates');
+
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        addDoc(calleeCandidatesCol, event.candidate.toJSON());
+                    }
+                };
+
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(callData.offer));
+                const answerDescription = await peerConnection.createAnswer();
+                await peerConnection.setLocalDescription(answerDescription);
+
+                await updateDoc(activeCallDocRef, {
+                    status: 'accepted',
+                    answer: { type: answerDescription.type, sdp: answerDescription.sdp }
+                });
+
+                unsubRemoteCandidates = onSnapshot(callerCandidatesCol, (snapshot) => {
+                    snapshot.docChanges().forEach(async (change) => {
+                        if (change.type === 'added' && peerConnection) {
+                            await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data())).catch(() => {});
+                        }
+                    });
+                });
+
+                unsubCallDoc = onSnapshot(activeCallDocRef, (snapshot) => {
+                    const data = snapshot.data();
+                    if (data && data.status === 'ended') {
+                        showToast('Panggilan diakhiri oleh lawan bicara.', 'info');
+                        endCall(false);
+                    }
+                });
+            } catch (err) {
+                showToast('Gagal menerima panggilan: ' + err.message, 'error');
+                endCall(true);
+            }
+        };
+
+        window.rejectIncomingCall = async () => {
+            if (!incomingCallData) return;
+            try {
+                await updateDoc(doc(db, `${BASE_PATH}/calls`, incomingCallData.id), { status: 'rejected' });
+            } catch (_) {}
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            incomingCallData = null;
+        };
+
+        window.endCall = async (notifyRemote = true) => {
+            if (notifyRemote && activeCallDocRef) {
+                await updateDoc(activeCallDocRef, { status: 'ended' }).catch(() => {});
+            }
+            if (unsubCallDoc) { unsubCallDoc(); unsubCallDoc = null; }
+            if (unsubRemoteCandidates) { unsubRemoteCandidates(); unsubRemoteCandidates = null; }
+            if (localStream) {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+            }
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            if (callTimerInterval) {
+                clearInterval(callTimerInterval);
+                callTimerInterval = null;
+            }
+            activeCallDocRef = null;
+            isScreenSharing = false;
+            document.getElementById('video-call-modal').classList.add('hidden');
+            document.getElementById('remote-video-placeholder').classList.remove('hidden');
+            document.getElementById('vc-timer').classList.add('hidden');
+        };
+
+        function openVideoCallUI(name, avatar, statusText) {
+            const safeAvatar = avatar || getAvatarUrl(name);
+            document.getElementById('vc-remote-name').textContent = name;
+            document.getElementById('vc-remote-avatar').src = safeAvatar;
+            document.getElementById('vc-placeholder-name').textContent = name;
+            document.getElementById('vc-placeholder-avatar').src = safeAvatar;
+            document.getElementById('vc-status-text').textContent = statusText;
+            document.getElementById('vc-status-dot').className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+            document.getElementById('video-call-modal').classList.remove('hidden');
+        }
+
+        function startCallTimer() {
+            if (callTimerInterval) clearInterval(callTimerInterval);
+            callSeconds = 0;
+            const timerEl = document.getElementById('vc-timer');
+            timerEl.textContent = '00:00';
+            timerEl.classList.remove('hidden');
+            callTimerInterval = setInterval(() => {
+                callSeconds++;
+                const mins = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+                const secs = String(callSeconds % 60).padStart(2, '0');
+                timerEl.textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        window.toggleMicrophone = () => {
+            if (!localStream) return;
+            isMicMuted = !isMicMuted;
+            localStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted);
+            updateCallControlIcons();
+        };
+
+        window.toggleCamera = () => {
+            if (!localStream) return;
+            const videoTracks = localStream.getVideoTracks();
+            if (videoTracks.length === 0) {
+                showToast('Perangkat kamera tidak aktif pada panggilan ini.', 'info');
+                return;
+            }
+            isCamOff = !isCamOff;
+            videoTracks.forEach(t => t.enabled = !isCamOff);
+            updateCallControlIcons();
+        };
+
+        window.toggleScreenShare = async () => {
+            if (!peerConnection || !localStream) return;
+            try {
+                if (!isScreenSharing) {
+                    const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                    const screenTrack = screenStream.getVideoTracks()[0];
+                    const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+                    if (sender) await sender.replaceTrack(screenTrack);
+                    document.getElementById('local-video').srcObject = screenStream;
+                    document.getElementById('local-video').style.transform = 'none';
+                    isScreenSharing = true;
+
+                    screenTrack.onended = () => { if (isScreenSharing) toggleScreenShare(); };
+                } else {
+                    const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    const camTrack = camStream.getVideoTracks()[0];
+                    const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+                    if (sender) await sender.replaceTrack(camTrack);
+                    localStream.removeTrack(localStream.getVideoTracks()[0]);
+                    localStream.addTrack(camTrack);
+                    document.getElementById('local-video').srcObject = localStream;
+                    document.getElementById('local-video').style.transform = 'scaleX(-1)';
+                    isScreenSharing = false;
+                }
+                updateCallControlIcons();
+            } catch (err) {
+                showToast('Gagal membagikan layar: ' + err.message, 'error');
+            }
+        };
+
+        function updateCallControlIcons() {
+            const btnMic = document.getElementById('btn-toggle-mic');
+            const iconMic = document.getElementById('icon-mic');
+            btnMic.className = `w-12 h-12 sm:w-14 sm:h-14 rounded-full ${isMicMuted ? 'bg-rose-600' : 'bg-white/15 hover:bg-white/25'} text-white flex items-center justify-center transition-all border border-white/10`;
+            iconMic.className = `fa-solid ${isMicMuted ? 'fa-microphone-slash' : 'fa-microphone'} text-lg`;
+
+            const btnCam = document.getElementById('btn-toggle-cam');
+            const iconCam = document.getElementById('icon-cam');
+            btnCam.className = `w-12 h-12 sm:w-14 sm:h-14 rounded-full ${isCamOff ? 'bg-rose-600' : 'bg-white/15 hover:bg-white/25'} text-white flex items-center justify-center transition-all border border-white/10`;
+            iconCam.className = `fa-solid ${isCamOff ? 'fa-video-slash' : 'fa-video'} text-lg`;
+            document.getElementById('local-video-off-badge').classList.toggle('hidden', !isCamOff);
+
+            const btnScreen = document.getElementById('btn-share-screen');
+            btnScreen.className = `hidden sm:flex w-12 h-12 sm:w-14 sm:h-14 rounded-full ${isScreenSharing ? 'bg-emerald-600' : 'bg-white/15 hover:bg-white/25'} text-white items-center justify-center transition-all border border-white/10`;
         }
     </script>
 </body>
