@@ -411,12 +411,14 @@
 
         // Konfigurasi Firebase dari environment global
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'nusantara-chat-default';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
-            // Fallback konfigurasi jika dijalankan di luar environment standar
-            apiKey: "demo-key",
-            authDomain: "demo.firebaseapp.com",
-            projectId: "demo-project"
-        };
+        const firebaseConfig = {
+  apiKey: "AIzaSyDHGxZkI6uWcPCXSpuD9C5VfS1ZSLuakm0",
+  authDomain: "ritech07-chat.firebaseapp.com",
+  projectId: "ritech07-chat",
+  storageBucket: "ritech07-chat.firebasestorage.app",
+  messagingSenderId: "1053800145345",
+  appId: "1:1053800145345:web:55b006766fc80ab85dcf40"
+};
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
