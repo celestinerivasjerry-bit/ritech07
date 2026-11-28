@@ -658,13 +658,35 @@
 
         window.handleGuestAuth = async () => {
             try {
-                const cred = await signInAnonymously(auth);
                 const guestNum = Math.floor(1000 + Math.random() * 9000);
                 const guestName = `Tamu_${guestNum}`;
+                const cred = await signInAnonymously(auth);
                 await updateProfile(cred.user, {
                     displayName: guestName,
                     photoURL: getAvatarUrl(guestName)
                 });
+                // Pastikan dokumen profil langsung diperbarui dengan nama tamu yang benar
+                await setDoc(doc(db, `${BASE_PATH}/users`, cred.user.uid), {
+                    uid: cred.user.uid,
+                    displayName: guestName,
+                    email: '',
+                    photoURL: getAvatarUrl(guestName),
+                    bio: 'Sesi Tamu Sementara',
+                    isAnonymous: true,
+                    online: true,
+                    lastSeen: serverTimestamp(),
+                    lastSeenMs: Date.now()
+                }, { merge: true });
+                currentUserProfile = {
+                    ...(currentUserProfile || {}),
+                    uid: cred.user.uid,
+                    displayName: guestName,
+                    photoURL: getAvatarUrl(guestName),
+                    bio: 'Sesi Tamu Sementara',
+                    isAnonymous: true,
+                    online: true
+                };
+                updateMyProfileUI();
                 showToast(`Masuk sebagai ${guestName} (Auto-hapus aktif)`, 'info');
             } catch (err) {
                 showToast('Gagal masuk mode tamu: ' + err.message, 'error');
@@ -723,11 +745,11 @@
             }
         }
 
-        async function cleanupStaleGuests() {
+        async function cleanupStaleGuests(forceOfflineOnly = true) {
             if (!currentUser) return;
             try {
                 const now = Date.now();
-                const STALE_THRESHOLD_MS = 5 * 60 * 1000; // 5 menit tidak aktif
+                const STALE_THRESHOLD_MS = 15 * 60 * 1000; // 15 menit toleransi perbedaan jam perangkat
                 const usersSnap = await getDocs(collection(db, `${BASE_PATH}/users`));
                 const activeUserIds = new Set();
 
@@ -736,35 +758,18 @@
                     const uid = uDoc.id;
 
                     if (isGuestUserRecord(uData)) {
-                        const lastSeenMs = uData.lastSeenMs || (uData.lastSeen?.toMillis ? uData.lastSeen.toMillis() : 0);
-                        // Beri toleransi 5 menit dari aktivitas terakhir (atau jika baru dibuat/online)
-                        const isStillOnline = uid === currentUser.uid || (uData.online === true && (lastSeenMs === 0 || (now - lastSeenMs) < STALE_THRESHOLD_MS));
+                        const lastSeenMs = uData.lastSeenMs || 0;
+                        // Jangan pernah hapus diri sendiri atau tamu yang statusnya masih online
+                        const isMarkedOffline = uData.online === false;
+                        const isExpired = lastSeenMs > 0 && (now - lastSeenMs) > STALE_THRESHOLD_MS;
 
-                        if (!isStillOnline) {
+                        if (uid !== currentUser.uid && (isMarkedOffline || (!forceOfflineOnly && isExpired))) {
                             await deleteGuestTraces(uid);
                         } else {
                             activeUserIds.add(uid);
                         }
                     } else {
                         activeUserIds.add(uid);
-                    }
-                }
-
-                // Bersihkan pesan yatim piatu di ruang publik yang pengirimnya sudah tidak ada
-                const roomsSnap = await getDocs(collection(db, `${BASE_PATH}/rooms`));
-                for (const rDoc of roomsSnap.docs) {
-                    const msgSnap = await getDocs(collection(db, `${BASE_PATH}/rooms/${rDoc.id}/messages`));
-                    const orphanRefs = [];
-                    msgSnap.docs.forEach(mDoc => {
-                        const senderId = mDoc.data().senderId;
-                        if (senderId && !activeUserIds.has(senderId)) {
-                            orphanRefs.push(mDoc.ref);
-                        }
-                    });
-                    if (orphanRefs.length > 0) {
-                        const batch = writeBatch(db);
-                        orphanRefs.forEach(ref => batch.delete(ref));
-                        await batch.commit();
                     }
                 }
             } catch (err) {
@@ -779,7 +784,7 @@
                 btn.textContent = 'Membersihkan...';
             }
             try {
-                await cleanupStaleGuests();
+                await cleanupStaleGuests(false);
                 showToast('Bekas Mode Tamu offline berhasil dibersihkan!', 'success');
             } catch (err) {
                 showToast('Gagal membersihkan: ' + err.message, 'error');
@@ -884,28 +889,23 @@
             listenIncomingCalls();
             initEmojiPicker();
 
-            // Tunda pembersihan pertama 8 detik agar dokumen pengguna baru selesai tersinkronisasi ke server
-            setTimeout(() => {
-                cleanupStaleGuests();
-            }, 8000);
-
             // Heartbeat setiap 20 detik agar tamu online tetap terjaga
             if (heartbeatInterval) clearInterval(heartbeatInterval);
             heartbeatInterval = setInterval(() => {
                 if (currentUser && !isCleaningUpGuest) {
-                    updateDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
+                    setDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
                         online: true,
                         lastSeen: serverTimestamp(),
                         lastSeenMs: Date.now()
-                    }).catch(() => {});
+                    }, { merge: true }).catch(() => {});
                 }
             }, 20000);
 
-            // Pembersihan otomatis berkala setiap 2 menit
+            // Pembersihan berkala setiap 5 menit hanya untuk tamu yang sudah berstatus offline
             if (autoPurgeInterval) clearInterval(autoPurgeInterval);
             autoPurgeInterval = setInterval(() => {
-                cleanupStaleGuests();
-            }, 120000);
+                cleanupStaleGuests(true);
+            }, 300000);
         });
 
         // ==========================================
