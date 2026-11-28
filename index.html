@@ -133,6 +133,10 @@
                     <div class="min-w-0">
                         <h2 id="my-name" class="text-sm font-bold text-slate-800 truncate group-hover:text-emerald-600 transition-colors">Memuat...</h2>
                         <p id="my-status-text" class="text-xs text-emerald-600 font-medium truncate">Online</p>
+                        <p id="guest-auto-clean-badge" class="hidden text-[10px] text-amber-600 font-medium truncate mt-0.5 flex items-center gap-1">
+                            <i class="fa-solid fa-broom text-[9px]"></i>
+                            <span>Mode Tamu: Auto-hapus aktif</span>
+                        </p>
                     </div>
                 </div>
 
@@ -432,16 +436,15 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { 
             getAuth, signInAnonymously, signInWithEmailAndPassword,
-            createUserWithEmailAndPassword, updateProfile,
+            createUserWithEmailAndPassword, updateProfile, deleteUser,
             GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { 
-            getFirestore, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc,
-            onSnapshot, collection, serverTimestamp 
+            getFirestore, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
+            onSnapshot, collection, query, where, writeBatch, serverTimestamp 
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // Konfigurasi Firebase RITECH07
-        const appId = 'ritech07-chat-default';
         const firebaseConfig = {
             apiKey: "AIzaSyDHGxZkI6uWcPCXSpuD9C5VfS1ZSLuakm0",
             authDomain: "ritech07-chat.firebaseapp.com",
@@ -451,6 +454,10 @@
             appId: "1:1053800145345:web:55b006766fc80ab85dcf40"
         };
 
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ritech07-chat-default';
+        const BASE_PATH = `artifacts/${appId}/public/data`;
+
+        // Inisialisasi Firebase App, Auth, dan Firestore
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
@@ -458,112 +465,98 @@
         // State Global Aplikasi
         let currentUser = null;
         let currentUserProfile = null;
-        let authMode = 'login';
-        let activeChat = null; // { id, type: 'room'|'dm', title, subtitle, avatar, targetUid }
-        let sidebarFilter = 'all';
+        let activeChat = null;
         let allRooms = [];
         let allUsers = [];
+        let sidebarFilter = 'all';
+        let authMode = 'login';
+
+        // Unsubscribers Firestore
         let unsubMessages = null;
         let unsubRooms = null;
         let unsubUsers = null;
         let unsubIncomingCalls = null;
+        let isCleaningUpGuest = false;
+        let heartbeatInterval = null;
+        let autoPurgeInterval = null;
 
         // State WebRTC Video Call
         let peerConnection = null;
         let localStream = null;
         let remoteStream = null;
-        let activeCallDocRef = null;
-        let unsubCallDoc = null;
-        let unsubRemoteCandidates = null;
+        let activeCallId = null;
         let incomingCallData = null;
         let callTimerInterval = null;
         let callSeconds = 0;
         let isMicMuted = false;
         let isCamOff = false;
         let isScreenSharing = false;
+        let unsubActiveCallDoc = null;
+        let unsubRemoteCandidates = null;
 
-        const rtcServers = {
+        const rtcConfig = {
             iceServers: [
                 { urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }
             ]
         };
 
-        const BASE_PATH = `artifacts/${appId}/public/data`;
-        const EMOJIS = ['😀','😂','🥰','😎','🤔','😭','😡','👍','👎','🙏','🔥','❤️','🎉','✨','💯','🤝','👋','🥳','😴','🤩','😱','🤣','😇','🙌','💪','☕','🍕','🚀','💻','📱'];
-
         // ==========================================
-        // UTILITAS UI & NOTIFIKASI
+        // UTILITAS UI (TOAST & AVATAR)
         // ==========================================
-        window.showToast = (msg, type = 'info') => {
+        function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
-            const el = document.createElement('div');
+            if (!container) return;
+
             const colors = {
-                info: 'bg-slate-800 text-white',
-                success: 'bg-emerald-600 text-white',
-                error: 'bg-rose-600 text-white'
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-slate-800 text-white border-slate-700'
             };
-            el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 pointer-events-auto transition-all duration-300`;
-            el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : type === 'success' ? 'fa-circle-check' : 'fa-circle-info'}"></i><span>${escapeHTML(msg)}</span>`;
-            container.appendChild(el);
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} text-base flex-shrink-0"></i>
+                <span class="flex-1 leading-snug">${message}</span>
+            `;
+
+            container.appendChild(toast);
+
             setTimeout(() => {
-                el.style.opacity = '0';
-                el.style.transform = 'translateY(-8px)';
-                setTimeout(() => el.remove(), 300);
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
             }, 3500);
-        };
-
-        function escapeHTML(str) {
-            if (!str) return '';
-            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
         }
+        window.showToast = showToast;
 
-        function getAvatarUrl(name, bg = '10b981') {
+        function getAvatarUrl(name) {
             const initial = (name || 'U').trim().charAt(0).toUpperCase();
-            return `https://placehold.co/100x100/${bg}/ffffff?text=${encodeURIComponent(initial)}`;
+            return `https://placehold.co/100x100/10b981/ffffff?text=${encodeURIComponent(initial)}`;
         }
-
-        function formatTime(ts) {
-            if (!ts) return 'Baru saja';
-            const date = ts.toDate ? ts.toDate() : new Date(ts);
-            return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-        }
-
-        // Inisialisasi Grid Emoji
-        const emojiGrid = document.getElementById('emoji-grid');
-        EMOJIS.forEach(emoji => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.textContent = emoji;
-            btn.className = 'p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-center';
-            btn.onclick = () => {
-                const input = document.getElementById('message-input');
-                input.value += emoji;
-                input.focus();
-            };
-            emojiGrid.appendChild(btn);
-        });
-
-        window.toggleEmojiPicker = () => {
-            document.getElementById('emoji-picker').classList.toggle('hidden');
-        };
+        window.getAvatarUrl = getAvatarUrl;
 
         // ==========================================
-        // AUTENTIKASI FIREBASE
+        // AUTENTIKASI PENGGUNA
         // ==========================================
         window.switchAuthTab = (mode) => {
             authMode = mode;
             const tabLogin = document.getElementById('tab-login');
-            const tabReg = document.getElementById('tab-register');
+            const tabRegister = document.getElementById('tab-register');
             const fieldName = document.getElementById('field-name');
             const submitBtn = document.getElementById('auth-submit-btn');
 
             if (mode === 'login') {
                 tabLogin.className = 'flex-1 py-3.5 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 transition-colors';
-                tabReg.className = 'flex-1 py-3.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors';
+                tabRegister.className = 'flex-1 py-3.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors';
                 fieldName.classList.add('hidden');
                 submitBtn.innerHTML = '<span>Masuk Sekarang</span><i class="fa-solid fa-arrow-right text-xs"></i>';
             } else {
-                tabReg.className = 'flex-1 py-3.5 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 transition-colors';
+                tabRegister.className = 'flex-1 py-3.5 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 transition-colors';
                 tabLogin.className = 'flex-1 py-3.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors';
                 fieldName.classList.remove('hidden');
                 submitBtn.innerHTML = '<span>Daftar Akun Baru</span><i class="fa-solid fa-user-plus text-xs"></i>';
@@ -579,24 +572,23 @@
             try {
                 if (authMode === 'register') {
                     const displayName = name || email.split('@')[0];
-                    const cred = await createUserWithEmailAndPassword(auth, email, password);
-                    await updateProfile(cred.user, { displayName });
-                    await syncUserProfile(cred.user, displayName);
-                    showToast('Pendaftaran berhasil! Selamat datang di RITECH07.', 'success');
+                    const res = await createUserWithEmailAndPassword(auth, email, password);
+                    await updateProfile(res.user, { displayName });
+                    await syncUserProfile(res.user, displayName);
+                    showToast('Akun berhasil dibuat! Selamat datang, ' + displayName, 'success');
                 } else {
                     await signInWithEmailAndPassword(auth, email, password);
-                    showToast('Berhasil masuk!', 'success');
+                    showToast('Berhasil masuk ke RITECH07!', 'success');
                 }
             } catch (err) {
-                showToast('Gagal autentikasi: ' + err.message, 'error');
+                showToast('Autentikasi gagal: ' + err.message, 'error');
             }
         };
 
         window.handleGoogleAuth = async () => {
             try {
                 const provider = new GoogleAuthProvider();
-                const res = await signInWithPopup(auth, provider);
-                await syncUserProfile(res.user);
+                await signInWithPopup(auth, provider);
                 showToast('Berhasil masuk dengan Google!', 'success');
             } catch (err) {
                 showToast('Gagal login Google: ' + err.message, 'error');
@@ -609,68 +601,220 @@
                 const guestName = 'Tamu_' + Math.floor(1000 + Math.random() * 9000);
                 await updateProfile(res.user, { displayName: guestName });
                 await syncUserProfile(res.user, guestName);
-                showToast('Masuk sebagai ' + guestName, 'success');
+                localStorage.setItem('ritech07_active_guest_uid', res.user.uid);
+                showToast('Masuk sebagai ' + guestName + ' (Bekas sesi otomatis terhapus saat keluar)', 'success');
             } catch (err) {
                 showToast('Gagal masuk mode tamu: ' + err.message, 'error');
             }
         };
 
-        window.handleLogout = async () => {
+        /**
+         * Menghapus dokumen secara massal memakai WriteBatch agar cepat dan tuntas
+         */
+        async function deleteDocRefsInBatches(docRefs) {
+            if (!docRefs || docRefs.length === 0) return;
+            const CHUNK_SIZE = 400;
+            for (let i = 0; i < docRefs.length; i += CHUNK_SIZE) {
+                const batch = writeBatch(db);
+                const chunk = docRefs.slice(i, i + CHUNK_SIZE);
+                chunk.forEach(ref => batch.delete(ref));
+                await batch.commit().catch(() => {});
+            }
+        }
+
+        /**
+         * Menghapus seluruh jejak data milik pengguna tamu (pesan publik, pesan & ruang DM,
+         * ruang publik buatan tamu, riwayat panggilan, dan profil pengguna) di Firestore.
+         */
+        async function cleanupGuestDataByUid(guestUid) {
+            if (!guestUid) return;
             try {
-                if (currentUser) {
-                    await updateDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
-                        online: false,
-                        lastSeen: serverTimestamp()
-                    }).catch(() => {});
-                }
-                if (unsubMessages) unsubMessages();
-                if (unsubRooms) unsubRooms();
-                if (unsubUsers) unsubUsers();
-                if (unsubIncomingCalls) unsubIncomingCalls();
-                await signOut(auth);
-                showToast('Anda telah keluar.', 'info');
-            } catch (err) {
-                showToast('Gagal keluar: ' + err.message, 'error');
-            }
-        };
+                const refsToDelete = [];
 
-        async function syncUserProfile(user, overrideName = null) {
-            const userRef = doc(db, `${BASE_PATH}/users`, user.uid);
-            const snap = await getDoc(userRef);
-            const name = overrideName || user.displayName || (user.email ? user.email.split('@')[0] : 'Pengguna RITECH07');
-            const avatar = user.photoURL || getAvatarUrl(name);
-
-            if (!snap.exists()) {
-                const newProfile = {
-                    uid: user.uid,
-                    name,
-                    email: user.email || 'Akun Tamu',
-                    avatar,
-                    bio: 'Halo! Saya menggunakan RITECH07',
-                    online: true,
-                    lastSeen: serverTimestamp()
-                };
-                await setDoc(userRef, newProfile);
-                currentUserProfile = newProfile;
-            } else {
-                const data = snap.data();
-                await updateDoc(userRef, {
-                    online: true,
-                    lastSeen: serverTimestamp()
+                // 1. Kumpulkan semua ID ruang publik & ID DM yang melibatkan guestUid
+                const chatIdsToScan = new Set(allRooms.map(r => r.id));
+                const roomsSnap = await getDocs(collection(db, `${BASE_PATH}/rooms`));
+                roomsSnap.forEach(d => {
+                    chatIdsToScan.add(d.id);
+                    // Hapus ruang publik jika dibuat oleh tamu tersebut
+                    if (d.data()?.createdBy === guestUid && !['umum', 'teknologi', 'santai'].includes(d.id)) {
+                        refsToDelete.push(d.ref);
+                    }
                 });
-                currentUserProfile = { ...data, online: true };
+
+                const usersSnap = await getDocs(collection(db, `${BASE_PATH}/users`));
+                usersSnap.forEach(d => {
+                    if (d.id !== guestUid) {
+                        const dmId = [guestUid, d.id].sort().join('_');
+                        chatIdsToScan.add(dmId);
+                    }
+                });
+
+                // 2. Kumpulkan seluruh pesan yang dikirim tamu di ruang publik & seluruh isi DM yang melibatkan tamu
+                for (const chatId of chatIdsToScan) {
+                    const isDmWithGuest = chatId.includes('_') && chatId.split('_').includes(guestUid);
+                    const msgsCol = collection(db, `${BASE_PATH}/chats/${chatId}/messages`);
+
+                    if (isDmWithGuest) {
+                        const allDmMsgs = await getDocs(msgsCol);
+                        allDmMsgs.forEach(mDoc => refsToDelete.push(mDoc.ref));
+                        refsToDelete.push(doc(db, `${BASE_PATH}/chats`, chatId));
+                    } else {
+                        const guestMsgsQuery = query(msgsCol, where('senderId', '==', guestUid));
+                        const guestMsgsSnap = await getDocs(guestMsgsQuery);
+                        guestMsgsSnap.forEach(mDoc => refsToDelete.push(mDoc.ref));
+                    }
+                }
+
+                // 3. Kumpulkan riwayat panggilan (calls) beserta sub-koleksi ICE candidates yang melibatkan tamu
+                const callsSnap = await getDocs(collection(db, `${BASE_PATH}/calls`));
+                for (const cDoc of callsSnap.docs) {
+                    const cData = cDoc.data();
+                    if (cData.callerId === guestUid || cData.calleeId === guestUid) {
+                        const callerCands = await getDocs(collection(cDoc.ref, 'callerCandidates'));
+                        callerCands.forEach(cand => refsToDelete.push(cand.ref));
+                        const calleeCands = await getDocs(collection(cDoc.ref, 'calleeCandidates'));
+                        calleeCands.forEach(cand => refsToDelete.push(cand.ref));
+                        refsToDelete.push(cDoc.ref);
+                    }
+                }
+
+                // 4. Hapus dokumen profil tamu dari koleksi users
+                refsToDelete.push(doc(db, `${BASE_PATH}/users`, guestUid));
+
+                await deleteDocRefsInBatches(refsToDelete);
+            } catch (err) {
+                console.warn('Pembersihan data tamu sebagian tertunda:', err);
             }
-            updateMyProfileUI();
         }
 
-        function updateMyProfileUI() {
-            if (!currentUserProfile) return;
-            document.getElementById('my-name').textContent = currentUserProfile.name;
-            document.getElementById('my-status-text').textContent = currentUserProfile.bio || 'Online';
-            const avatarEl = document.getElementById('my-avatar');
-            avatarEl.src = currentUserProfile.avatar || getAvatarUrl(currentUserProfile.name);
-            avatarEl.onerror = () => { avatarEl.src = getAvatarUrl(currentUserProfile.name); };
+        /**
+         * Pembersihan otomatis menyeluruh untuk:
+         * - Bekas akun tamu yang belum sempat terhapus saat tab ditutup
+         * - Seluruh user tamu yang sudah offline atau tidak aktif > 5 menit
+         * - Pesan "yatim piatu" (orphan) di ruang publik yang pengirimnya tamu dan profilnya sudah hilang
+         */
+        async function cleanupStaleGuests(silent = true) {
+            try {
+                let cleanedCount = 0;
+
+                // Cek sisa UID tamu dari sesi browser sebelumnya (hanya jika tidak sedang dipakai login aktif)
+                const pendingKeys = ['ritech07_pending_cleanup_uid', 'ritech07_active_guest_uid'];
+                for (const key of pendingKeys) {
+                    const savedUid = localStorage.getItem(key);
+                    if (savedUid && (!currentUser || currentUser.uid !== savedUid)) {
+                        const savedSnap = await getDoc(doc(db, `${BASE_PATH}/users`, savedUid)).catch(() => null);
+                        const savedData = savedSnap?.exists() ? savedSnap.data() : null;
+                        const savedLastSeen = savedData?.lastSeen?.toMillis ? savedData.lastSeen.toMillis() : 0;
+                        const isStillAliveOnline = savedData?.online === true && savedLastSeen > (Date.now() - 5 * 60 * 1000);
+
+                        if (!isStillAliveOnline) {
+                            await cleanupGuestDataByUid(savedUid);
+                            cleanedCount++;
+                        }
+                        localStorage.removeItem(key);
+                    }
+                }
+
+                // Cek semua user di database untuk mendeteksi bekas mode tamu yang sudah offline/berhenti
+                const usersSnap = await getDocs(collection(db, `${BASE_PATH}/users`));
+                const activeUserIds = new Set();
+                const staleGuestUids = new Set();
+                const fiveMinutesAgo = Date.now() - (5 * 60 * 1000);
+
+                usersSnap.forEach(uDoc => {
+                    const data = uDoc.data();
+                    const isGuestDoc = data.isAnonymous === true ||
+                        (typeof data.name === 'string' && data.name.startsWith('Tamu_')) ||
+                        (typeof data.email === 'string' && data.email.includes('Mode Tamu'));
+
+                    // Jangan pernah hapus user yang sedang login saat ini
+                    if (currentUser && uDoc.id === currentUser.uid) {
+                        activeUserIds.add(uDoc.id);
+                        return;
+                    }
+
+                    if (isGuestDoc) {
+                        const lastSeenMs = data.lastSeen?.toMillis ? data.lastSeen.toMillis() : 0;
+                        // Pertahankan jika statusnya online dan masih mengirim heartbeat dalam 5 menit terakhir
+                        const isStillOnline = data.online === true && (lastSeenMs === 0 || lastSeenMs >= fiveMinutesAgo);
+
+                        if (isStillOnline) {
+                            activeUserIds.add(uDoc.id);
+                        } else {
+                            staleGuestUids.add(uDoc.id);
+                        }
+                    } else {
+                        // Akun permanen (Email/Google) tidak pernah dihapus otomatis
+                        activeUserIds.add(uDoc.id);
+                    }
+                });
+
+                for (const staleUid of staleGuestUids) {
+                    await cleanupGuestDataByUid(staleUid);
+                    cleanedCount++;
+                }
+
+                // Sapu bersih pesan yatim piatu (orphan) di ruang publik hanya jika pengirimnya TIDAK lagi aktif/online
+                const orphanRefs = [];
+                const roomsSnap = await getDocs(collection(db, `${BASE_PATH}/rooms`));
+                for (const rDoc of roomsSnap.docs) {
+                    const msgsSnap = await getDocs(collection(db, `${BASE_PATH}/chats/${rDoc.id}/messages`));
+                    msgsSnap.forEach(mDoc => {
+                        const mData = mDoc.data();
+                        if (!mData.senderId) return;
+                        // Jika pengirim masih ada di activeUserIds (sedang online/akun terdaftar), JANGAN hapus pesannya
+                        if (activeUserIds.has(mData.senderId)) return;
+
+                        const isOrphanGuestMsg = mData.isAnonymous === true ||
+                            (typeof mData.senderName === 'string' && mData.senderName.startsWith('Tamu_')) ||
+                            !activeUserIds.has(mData.senderId);
+
+                        if (isOrphanGuestMsg) {
+                            orphanRefs.push(mDoc.ref);
+                        }
+                    });
+                }
+
+                if (orphanRefs.length > 0) {
+                    await deleteDocRefsInBatches(orphanRefs);
+                    cleanedCount += orphanRefs.length;
+                }
+
+                if (!silent && cleanedCount > 0) {
+                    showToast(`Pembersihan otomatis selesai (${cleanedCount} bekas data tamu dihapus).`, 'success');
+                }
+            } catch (err) {
+                console.warn('Gagal memeriksa bekas sesi tamu:', err);
+            }
         }
+        window.cleanupStaleGuests = cleanupStaleGuests;
+        // Pembersihan saat tab/browser benar-benar ditutup (pagehide/beforeunload)
+        window.addEventListener('pagehide', () => {
+            if (currentUser && currentUser.isAnonymous && !isCleaningUpGuest) {
+                localStorage.setItem('ritech07_pending_cleanup_uid', currentUser.uid);
+                cleanupGuestDataByUid(currentUser.uid);
+            }
+        });
+
+        window.addEventListener('beforeunload', () => {
+            if (currentUser && currentUser.isAnonymous && !isCleaningUpGuest) {
+                localStorage.setItem('ritech07_pending_cleanup_uid', currentUser.uid);
+                cleanupGuestDataByUid(currentUser.uid);
+            }
+        });
+
+        // Tetap pertahankan status online saat tab diminimalkan atau berpindah tab
+        document.addEventListener('visibilitychange', () => {
+            if (!currentUser || isCleaningUpGuest) return;
+            if (document.visibilityState === 'visible') {
+                localStorage.removeItem('ritech07_pending_cleanup_uid');
+            }
+            updateDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
+                online: true,
+                lastSeen: serverTimestamp()
+            }).catch(() => {});
+        });
 
         // Listener Status Auth
         onAuthStateChanged(auth, async (user) => {
@@ -683,109 +827,179 @@
                 listenRooms();
                 listenUsers();
                 listenIncomingCalls();
+
+                // Jalankan pembersihan otomatis bekas mode tamu yang sudah offline saat masuk & berkala tiap 2 menit
+                cleanupStaleGuests(true);
+                if (autoPurgeInterval) clearInterval(autoPurgeInterval);
+                autoPurgeInterval = setInterval(() => {
+                    cleanupStaleGuests(true);
+                }, 120000);
+
+                // Heartbeat setiap 20 detik agar pengguna online selalu terdeteksi aktif
+                if (heartbeatInterval) clearInterval(heartbeatInterval);
+                heartbeatInterval = setInterval(() => {
+                    if (currentUser && !isCleaningUpGuest) {
+                        updateDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
+                            online: true,
+                            lastSeen: serverTimestamp()
+                        }).catch(() => {});
+                    }
+                }, 20000);
             } else {
+                if (heartbeatInterval) {
+                    clearInterval(heartbeatInterval);
+                    heartbeatInterval = null;
+                }
+                if (autoPurgeInterval) {
+                    clearInterval(autoPurgeInterval);
+                    autoPurgeInterval = null;
+                }
                 document.getElementById('auth-screen').classList.remove('hidden');
                 document.getElementById('main-app').classList.add('hidden');
                 activeChat = null;
             }
         });
 
-        // ==========================================
-        // PROFIL & RUANG OBROLAN FIRESTORE
-        // ==========================================
-        window.openProfileModal = () => {
-            if (!currentUserProfile) return;
-            document.getElementById('modal-profile-avatar').src = currentUserProfile.avatar || getAvatarUrl(currentUserProfile.name);
-            document.getElementById('modal-profile-email').textContent = currentUserProfile.email;
-            document.getElementById('edit-profile-name').value = currentUserProfile.name;
-            document.getElementById('edit-profile-bio').value = currentUserProfile.bio || '';
-            document.getElementById('profile-modal').classList.remove('hidden');
-        };
-        window.closeProfileModal = () => document.getElementById('profile-modal').classList.add('hidden');
-
-        window.handleUpdateProfile = async (e) => {
-            e.preventDefault();
-            const newName = document.getElementById('edit-profile-name').value.trim();
-            const newBio = document.getElementById('edit-profile-bio').value.trim();
-            if (!newName || !currentUser) return;
+        window.handleLogout = async () => {
+            if (!currentUser) return;
+            const userToLogout = currentUser;
+            const isGuest = Boolean(userToLogout.isAnonymous);
 
             try {
-                const newAvatar = currentUser.photoURL || getAvatarUrl(newName);
-                await updateDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
-                    name: newName,
-                    bio: newBio || 'Online',
-                    avatar: newAvatar
-                });
-                currentUserProfile.name = newName;
-                currentUserProfile.bio = newBio || 'Online';
-                currentUserProfile.avatar = newAvatar;
-                updateMyProfileUI();
-                closeProfileModal();
-                showToast('Profil berhasil diperbarui!', 'success');
+                if (heartbeatInterval) {
+                    clearInterval(heartbeatInterval);
+                    heartbeatInterval = null;
+                }
+                if (autoPurgeInterval) {
+                    clearInterval(autoPurgeInterval);
+                    autoPurgeInterval = null;
+                }
+                if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+                if (unsubRooms) { unsubRooms(); unsubRooms = null; }
+                if (unsubUsers) { unsubUsers(); unsubUsers = null; }
+                if (unsubIncomingCalls) { unsubIncomingCalls(); unsubIncomingCalls = null; }
+
+                if (activeCallId) {
+                    await endCall(true);
+                }
+
+                if (isGuest) {
+                    isCleaningUpGuest = true;
+                    showToast('Membersihkan seluruh data sesi tamu...', 'info');
+                    await cleanupGuestDataByUid(userToLogout.uid);
+                    localStorage.removeItem('ritech07_active_guest_uid');
+                    localStorage.removeItem('ritech07_pending_cleanup_uid');
+
+                    try {
+                        await deleteUser(userToLogout);
+                    } catch (delErr) {
+                        await signOut(auth).catch(() => {});
+                    }
+                    isCleaningUpGuest = false;
+                    showToast('Sesi tamu keluar & seluruh bekas chat telah dihapus bersih.', 'success');
+                } else {
+                    await updateDoc(doc(db, `${BASE_PATH}/users`, userToLogout.uid), {
+                        online: false,
+                        lastSeen: serverTimestamp()
+                    }).catch(() => {});
+                    await signOut(auth);
+                    showToast('Anda telah keluar.', 'info');
+                }
             } catch (err) {
-                showToast('Gagal memperbarui profil: ' + err.message, 'error');
+                isCleaningUpGuest = false;
+                showToast('Gagal keluar: ' + err.message, 'error');
             }
         };
 
+        async function syncUserProfile(user, overrideName = null) {
+            const userRef = doc(db, `${BASE_PATH}/users`, user.uid);
+            const snap = await getDoc(userRef);
+            const name = overrideName || user.displayName || (user.email ? user.email.split('@')[0] : 'Pengguna RITECH07');
+            const avatar = user.photoURL || getAvatarUrl(name);
+            const isGuest = Boolean(user.isAnonymous);
+
+            if (!snap.exists()) {
+                const newProfile = {
+                    uid: user.uid,
+                    name,
+                    email: isGuest ? 'Mode Tamu (Sementara)' : (user.email || 'Pengguna'),
+                    avatar,
+                    bio: isGuest ? 'Sesi Tamu Sementara' : 'Halo! Saya menggunakan RITECH07',
+                    isAnonymous: isGuest,
+                    online: true,
+                    lastSeen: serverTimestamp()
+                };
+                await setDoc(userRef, newProfile);
+                currentUserProfile = newProfile;
+            } else {
+                const data = snap.data();
+                await updateDoc(userRef, {
+                    isAnonymous: isGuest,
+                    online: true,
+                    lastSeen: serverTimestamp()
+                });
+                currentUserProfile = { ...data, isAnonymous: isGuest, online: true };
+            }
+            updateMyProfileUI();
+        }
+
+        function updateMyProfileUI() {
+            if (!currentUserProfile) return;
+            document.getElementById('my-name').textContent = currentUserProfile.name;
+            document.getElementById('my-status-text').textContent = currentUserProfile.bio || 'Online';
+            const guestBadge = document.getElementById('guest-auto-clean-badge');
+            if (guestBadge) {
+                guestBadge.classList.toggle('hidden', !currentUserProfile.isAnonymous);
+            }
+            const avatarEl = document.getElementById('my-avatar');
+            avatarEl.src = currentUserProfile.avatar || getAvatarUrl(currentUserProfile.name);
+            avatarEl.onerror = () => { avatarEl.src = getAvatarUrl(currentUserProfile.name); };
+        }
+
+        // ==========================================
+        // PROFIL & RUANG OBROLAN FIRESTORE
+        // ==========================================
         async function ensureDefaultRooms() {
-            const defaults = [
-                { id: 'umum', name: 'Obrolan Umum', desc: 'Ruang diskusi santai semua pengguna RITECH07' },
-                { id: 'teknologi', name: 'Teknologi & Coding', desc: 'Bahas pemrograman, AI, dan dunia IT' },
-                { id: 'santai', name: 'Diskusi Santai', desc: 'Ngobrol bebas, hobi, dan hiburan' }
+            const defaultRooms = [
+                { id: 'umum', name: 'Obrolan Umum', description: 'Ruang diskusi santai untuk semua pengguna RITECH07' },
+                { id: 'teknologi', name: 'Teknologi & Coding', description: 'Berbagi ilmu seputar pemrograman, AI, dan gadget' },
+                { id: 'santai', name: 'Kopi & Santai', description: 'Ngobrol bebas, musik, film, dan hobi sehari-hari' }
             ];
-            for (const r of defaults) {
-                const ref = doc(db, `${BASE_PATH}/rooms`, r.id);
-                const snap = await getDoc(ref);
+            for (const room of defaultRooms) {
+                const roomRef = doc(db, `${BASE_PATH}/rooms`, room.id);
+                const snap = await getDoc(roomRef);
                 if (!snap.exists()) {
-                    await setDoc(ref, {
-                        name: r.name,
-                        desc: r.desc,
-                        createdAt: serverTimestamp()
+                    await setDoc(roomRef, {
+                        name: room.name,
+                        description: room.description,
+                        createdAt: serverTimestamp(),
+                        createdBy: 'system'
                     });
                 }
             }
         }
 
-        window.openNewRoomModal = () => document.getElementById('new-room-modal').classList.remove('hidden');
-        window.closeNewRoomModal = () => document.getElementById('new-room-modal').classList.add('hidden');
-
-        window.handleCreateRoom = async (e) => {
-            e.preventDefault();
-            const name = document.getElementById('new-room-name').value.trim();
-            const desc = document.getElementById('new-room-desc').value.trim();
-            if (!name) return;
-
-            try {
-                await addDoc(collection(db, `${BASE_PATH}/rooms`), {
-                    name,
-                    desc: desc || 'Ruang obrolan publik RITECH07',
-                    createdBy: currentUser.uid,
-                    createdAt: serverTimestamp()
-                });
-                document.getElementById('new-room-name').value = '';
-                document.getElementById('new-room-desc').value = '';
-                closeNewRoomModal();
-                showToast('Ruang obrolan berhasil dibuat!', 'success');
-            } catch (err) {
-                showToast('Gagal membuat ruang: ' + err.message, 'error');
-            }
-        };
-
         function listenRooms() {
             if (unsubRooms) unsubRooms();
             unsubRooms = onSnapshot(collection(db, `${BASE_PATH}/rooms`), (snap) => {
                 allRooms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                renderSidebarLists();
+                renderSidebar();
             });
         }
 
         function listenUsers() {
             if (unsubUsers) unsubUsers();
             unsubUsers = onSnapshot(collection(db, `${BASE_PATH}/users`), (snap) => {
-                allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.uid !== currentUser.uid);
-                const onlineCount = allUsers.filter(u => u.online).length;
-                document.getElementById('online-count-badge').textContent = `${onlineCount} Online`;
-                renderSidebarLists();
+                allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderSidebar();
+                if (activeChat && activeChat.type === 'dm') {
+                    const target = allUsers.find(u => u.uid === activeChat.targetUser.uid);
+                    if (target) {
+                        activeChat.targetUser = target;
+                        document.getElementById('chat-header-subtitle').textContent = target.online ? 'Online' : 'Offline';
+                        document.getElementById('chat-header-online-dot').classList.toggle('hidden', !target.online);
+                    }
+                }
             });
         }
 
@@ -793,145 +1007,114 @@
             sidebarFilter = filter;
             ['all', 'rooms', 'dms'].forEach(f => {
                 const btn = document.getElementById(`filter-${f}`);
-                btn.className = f === filter
-                    ? 'px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 transition-colors'
-                    : 'px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors';
+                if (btn) {
+                    btn.className = f === filter
+                        ? 'px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 transition-colors'
+                        : 'px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors';
+                }
             });
             document.getElementById('section-rooms').classList.toggle('hidden', filter === 'dms');
             document.getElementById('section-users').classList.toggle('hidden', filter === 'rooms');
         };
 
-        window.filterSidebarList = () => renderSidebarLists();
+        window.filterSidebarList = () => renderSidebar();
 
-        function renderSidebarLists() {
-            const query = (document.getElementById('search-input').value || '').toLowerCase();
-
-            // Render Rooms
+        function renderSidebar() {
+            const keyword = (document.getElementById('search-input')?.value || '').toLowerCase();
             const roomsContainer = document.getElementById('rooms-container');
-            roomsContainer.innerHTML = '';
-            allRooms
-                .filter(r => r.name.toLowerCase().includes(query) || (r.desc && r.desc.toLowerCase().includes(query)))
-                .forEach(room => {
-                    const isSelected = activeChat && activeChat.id === room.id;
-                    const div = document.createElement('div');
-                    div.className = `flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${isSelected ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-slate-50'}`;
-                    div.onclick = () => selectChat({
-                        id: room.id,
-                        type: 'room',
-                        title: room.name,
-                        subtitle: room.desc || 'Ruang Obrolan Publik',
-                        avatar: getAvatarUrl(room.name, '0d9488')
-                    });
-                    div.innerHTML = `
-                        <div class="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-xs">
-                            #
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <h4 class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(room.name)}</h4>
-                            <p class="text-xs text-slate-500 truncate">${escapeHTML(room.desc || 'Ruang publik')}</p>
-                        </div>
-                    `;
-                    roomsContainer.appendChild(div);
-                });
-
-            // Render Users (DM)
             const usersContainer = document.getElementById('users-container');
-            usersContainer.innerHTML = '';
-            const filteredUsers = allUsers.filter(u => (u.name || '').toLowerCase().includes(query));
 
-            if (filteredUsers.length === 0) {
-                usersContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada pengguna lain terdaftar.</p>`;
-                return;
-            }
-
-            filteredUsers.forEach(u => {
-                const dmId = [currentUser.uid, u.uid].sort().join('_');
-                const isSelected = activeChat && activeChat.id === dmId;
-                const div = document.createElement('div');
-                div.className = `flex items-center justify-between gap-2 p-2.5 rounded-2xl cursor-pointer transition-all ${isSelected ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-slate-50'}`;
-                div.onclick = () => selectChat({
-                    id: dmId,
-                    type: 'dm',
-                    title: u.name,
-                    subtitle: u.online ? 'Online • Siap Video Call' : (u.bio || 'Offline'),
-                    avatar: u.avatar || getAvatarUrl(u.name),
-                    targetUid: u.uid,
-                    online: u.online
-                });
-
-                div.innerHTML = `
-                    <div class="flex items-center gap-3 min-w-0 flex-1">
-                        <div class="relative flex-shrink-0">
-                            <img src="${escapeHTML(u.avatar || getAvatarUrl(u.name))}" onerror="this.src='${getAvatarUrl(u.name)}'" alt="User" class="w-11 h-11 rounded-full object-cover border border-slate-200">
-                            <span class="absolute bottom-0 right-0 w-3 h-3 ${u.online ? 'bg-emerald-500' : 'bg-slate-300'} border-2 border-white rounded-full"></span>
-                        </div>
+            const filteredRooms = allRooms.filter(r => (r.name || '').toLowerCase().includes(keyword));
+            roomsContainer.innerHTML = filteredRooms.map(room => {
+                const isActive = activeChat && activeChat.type === 'room' && activeChat.id === room.id;
+                return `
+                    <button type="button" onclick="openRoomChat('${room.id}')" class="w-full flex items-center gap-3 p-2.5 rounded-2xl text-left transition-all ${isActive ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-slate-100'}">
+                        <div class="w-10 h-10 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-xs">#</div>
                         <div class="min-w-0 flex-1">
-                            <h4 class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(u.name)}</h4>
-                            <p class="text-xs ${u.online ? 'text-emerald-600 font-medium' : 'text-slate-400'} truncate">${escapeHTML(u.bio || (u.online ? 'Online' : 'Offline'))}</p>
+                            <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(room.name)}</p>
+                            <p class="text-xs text-slate-500 truncate">${escapeHtml(room.description || 'Ruang publik')}</p>
                         </div>
-                    </div>
-                    <button type="button" title="Video Call Cepat" class="quick-vc-btn p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-100/70 rounded-xl transition-colors flex-shrink-0">
-                        <i class="fa-solid fa-video text-sm"></i>
                     </button>
                 `;
+            }).join('') || '<p class="text-xs text-slate-400 px-3 py-2">Tidak ada ruang ditemukan.</p>';
 
-                const vcBtn = div.querySelector('.quick-vc-btn');
-                vcBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    selectChat({
-                        id: dmId,
-                        type: 'dm',
-                        title: u.name,
-                        subtitle: u.online ? 'Online' : 'Offline',
-                        avatar: u.avatar || getAvatarUrl(u.name),
-                        targetUid: u.uid,
-                        online: u.online
-                    });
-                    startCall('video');
-                };
+            const otherUsers = allUsers.filter(u => currentUser && u.uid !== currentUser.uid && (u.name || '').toLowerCase().includes(keyword));
+            const onlineCount = otherUsers.filter(u => u.online).length;
+            document.getElementById('online-count-badge').textContent = `${onlineCount} Online`;
 
-                usersContainer.appendChild(div);
-            });
+            usersContainer.innerHTML = otherUsers.map(u => {
+                const dmId = [currentUser.uid, u.uid].sort().join('_');
+                const isActive = activeChat && activeChat.type === 'dm' && activeChat.id === dmId;
+                return `
+                    <div class="flex items-center gap-2 p-2 rounded-2xl transition-all ${isActive ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-slate-100'}">
+                        <button type="button" onclick="openDirectChat('${u.uid}')" class="flex-1 flex items-center gap-3 min-w-0 text-left">
+                            <div class="relative flex-shrink-0">
+                                <img src="${u.avatar || getAvatarUrl(u.name)}" onerror="this.src='${getAvatarUrl(u.name)}'" alt="${escapeHtml(u.name)}" class="w-10 h-10 rounded-full object-cover border border-slate-200">
+                                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 ${u.online ? 'bg-emerald-500' : 'bg-slate-300'} border-2 border-white rounded-full"></span>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(u.name)}</p>
+                                <p class="text-xs text-slate-500 truncate">${escapeHtml(u.bio || (u.online ? 'Online' : 'Offline'))}</p>
+                            </div>
+                        </button>
+                        <button type="button" onclick="quickStartCall('${u.uid}', 'video')" title="Video Call" class="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-100/70 rounded-xl transition-colors flex-shrink-0">
+                            <i class="fa-solid fa-video text-xs"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('') || '<p class="text-xs text-slate-400 px-3 py-2">Belum ada pengguna lain.</p>';
         }
 
-        // ==========================================
-        // OBROLAN REAL-TIME (KIRIM & TERIMA PESAN)
-        // ==========================================
-        function selectChat(chatObj) {
-            activeChat = chatObj;
-            renderSidebarLists();
+        window.openRoomChat = (roomId) => {
+            const room = allRooms.find(r => r.id === roomId);
+            if (!room) return;
+            activeChat = { type: 'room', id: room.id, title: room.name, subtitle: room.description || 'Ruang Publik' };
+            setupChatHeader({
+                title: room.name,
+                subtitle: room.description || 'Ruang Obrolan Publik',
+                avatar: `https://placehold.co/100x100/0d9488/ffffff?text=%23`,
+                isDm: false,
+                online: false
+            });
+            listenMessages(room.id);
+            renderSidebar();
+        };
 
-            // Tampilkan area chat pada mobile
+        window.openDirectChat = (targetUid) => {
+            const target = allUsers.find(u => u.uid === targetUid);
+            if (!target || !currentUser) return;
+            const dmId = [currentUser.uid, target.uid].sort().join('_');
+            activeChat = { type: 'dm', id: dmId, title: target.name, targetUser: target };
+            setupChatHeader({
+                title: target.name,
+                subtitle: target.online ? 'Online' : 'Offline',
+                avatar: target.avatar || getAvatarUrl(target.name),
+                isDm: true,
+                online: Boolean(target.online)
+            });
+            listenMessages(dmId);
+            renderSidebar();
+        };
+
+        function setupChatHeader({ title, subtitle, avatar, isDm, online }) {
+            document.getElementById('empty-chat-state').classList.add('hidden');
+            document.getElementById('active-chat-container').classList.remove('hidden');
+            document.getElementById('chat-header-title').textContent = title;
+            document.getElementById('chat-header-subtitle').textContent = subtitle;
+            document.getElementById('chat-header-avatar').src = avatar;
+            document.getElementById('chat-header-online-dot').classList.toggle('hidden', !online);
+
+            const callBtns = document.getElementById('call-action-buttons');
+            callBtns.classList.toggle('hidden', !isDm);
+            callBtns.classList.toggle('flex', isDm);
+
+            const badge = document.getElementById('chat-type-badge');
+            badge.textContent = isDm ? 'Pesan Langsung' : 'Ruang Publik';
+
+            // Tampilkan area chat pada layar mobile
             document.getElementById('sidebar').classList.add('hidden', 'md:flex');
             document.getElementById('chat-area').classList.remove('hidden');
             document.getElementById('chat-area').classList.add('flex');
-
-            document.getElementById('empty-chat-state').classList.add('hidden');
-            document.getElementById('active-chat-container').classList.remove('hidden');
-
-            document.getElementById('chat-header-title').textContent = chatObj.title;
-            document.getElementById('chat-header-subtitle').textContent = chatObj.subtitle;
-            const headerAvatar = document.getElementById('chat-header-avatar');
-            headerAvatar.src = chatObj.avatar;
-            headerAvatar.onerror = () => { headerAvatar.src = getAvatarUrl(chatObj.title); };
-
-            const onlineDot = document.getElementById('chat-header-online-dot');
-            const callBtns = document.getElementById('call-action-buttons');
-            const badge = document.getElementById('chat-type-badge');
-
-            if (chatObj.type === 'dm') {
-                onlineDot.classList.toggle('hidden', !chatObj.online);
-                callBtns.classList.remove('hidden');
-                callBtns.classList.add('flex');
-                badge.textContent = 'Pesan Langsung';
-            } else {
-                onlineDot.classList.add('hidden');
-                callBtns.classList.add('hidden');
-                callBtns.classList.remove('flex');
-                badge.textContent = 'Ruang Publik';
-            }
-
-            listenMessages(chatObj.id);
         }
 
         window.closeMobileChat = () => {
@@ -943,55 +1126,34 @@
         function listenMessages(chatId) {
             if (unsubMessages) unsubMessages();
             const container = document.getElementById('messages-container');
-            container.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Memuat percakapan...</div>`;
+            container.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Memuat percakapan...</div>';
 
-            const msgsRef = collection(db, `${BASE_PATH}/chats/${chatId}/messages`);
-            unsubMessages = onSnapshot(msgsRef, (snap) => {
-                const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                // Urutkan berdasarkan waktu di sisi klien
-                msgs.sort((a, b) => {
-                    const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Date.now();
-                    const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Date.now();
-                    return tA - tB;
-                });
+            const msgsCol = collection(db, `${BASE_PATH}/chats/${chatId}/messages`);
+            unsubMessages = onSnapshot(msgsCol, (snap) => {
+                const messages = snap.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
 
-                container.innerHTML = '';
-                if (msgs.length === 0) {
-                    container.innerHTML = `
-                        <div class="flex flex-col items-center justify-center h-full text-center p-6">
-                            <span class="bg-white/90 backdrop-blur-xs text-slate-500 text-xs px-4 py-2 rounded-full shadow-xs border border-slate-200">
-                                Belum ada pesan. Mulai obrolan pertama Anda sekarang! 👋
-                            </span>
-                        </div>
-                    `;
+                if (messages.length === 0) {
+                    container.innerHTML = '<div class="text-center text-xs text-slate-500 bg-white/80 backdrop-blur-xs py-2.5 px-4 rounded-full mx-auto w-fit shadow-xs">Belum ada pesan. Mulai obrolan sekarang!</div>';
                     return;
                 }
 
-                msgs.forEach(m => {
-                    const isMe = m.senderId === currentUser.uid;
-                    const row = document.createElement('div');
-                    row.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'} message-anim`;
-
-                    const senderLabel = !isMe && activeChat.type === 'room'
-                        ? `<span class="text-[11px] font-semibold text-emerald-700 mb-0.5 px-1">${escapeHTML(m.senderName || 'Pengguna')}</span>`
+                container.innerHTML = messages.map(msg => {
+                    const isMe = currentUser && msg.senderId === currentUser.uid;
+                    const timeStr = msg.createdAtMs
+                        ? new Date(msg.createdAtMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
                         : '';
-
-                    row.innerHTML = `
-                        ${senderLabel}
-                        <div class="max-w-[82%] sm:max-w-[70%] px-3.5 py-2 rounded-2xl shadow-xs text-sm leading-relaxed break-words ${
-                            isMe
-                                ? 'bg-emerald-600 text-white rounded-br-sm'
-                                : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm'
-                        }">
-                            <p>${escapeHTML(m.text)}</p>
-                            <div class="text-[10px] mt-1 flex items-center justify-end gap-1 ${isMe ? 'text-emerald-100' : 'text-slate-400'}">
-                                <span>${formatTime(m.createdAt)}</span>
-                                ${isMe ? '<i class="fa-solid fa-check-double text-[9px]"></i>' : ''}
+                    return `
+                        <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} message-anim">
+                            ${!isMe && activeChat?.type === 'room' ? `<span class="text-[11px] font-semibold text-teal-700 mb-0.5 px-1">${escapeHtml(msg.senderName || 'Pengguna')}</span>` : ''}
+                            <div class="max-w-[80%] sm:max-w-md px-3.5 py-2 rounded-2xl shadow-xs text-sm break-words ${isMe ? 'bg-emerald-600 text-white rounded-br-sm' : 'bg-white text-slate-800 border border-slate-100 rounded-bl-sm'}">
+                                <p class="leading-relaxed">${escapeHtml(msg.text || '')}</p>
+                                <span class="block text-[10px] mt-1 text-right ${isMe ? 'text-emerald-100' : 'text-slate-400'}">${timeStr}</span>
                             </div>
                         </div>
                     `;
-                    container.appendChild(row);
-                });
+                }).join('');
 
                 container.scrollTop = container.scrollHeight;
             });
@@ -1010,167 +1172,246 @@
                 await addDoc(collection(db, `${BASE_PATH}/chats/${activeChat.id}/messages`), {
                     text,
                     senderId: currentUser.uid,
-                    senderName: currentUserProfile?.name || 'Pengguna',
-                    createdAt: serverTimestamp()
+                    senderName: currentUserProfile?.name || currentUser.displayName || 'Pengguna',
+                    isAnonymous: Boolean(currentUser.isAnonymous),
+                    createdAt: serverTimestamp(),
+                    createdAtMs: Date.now()
                 });
             } catch (err) {
                 showToast('Gagal mengirim pesan: ' + err.message, 'error');
             }
         };
 
-        // ==========================================
-        // FITUR VIDEO CALL (VC) & SUARA WEBRTC
-        // ==========================================
-        function listenIncomingCalls() {
-            if (unsubIncomingCalls) unsubIncomingCalls();
-            const callsRef = collection(db, `${BASE_PATH}/calls`);
-            unsubIncomingCalls = onSnapshot(callsRef, (snap) => {
-                snap.docChanges().forEach(change => {
-                    if (change.type === 'added' || change.type === 'modified') {
-                        const data = change.doc.data();
-                        if (data.calleeId === currentUser.uid && data.status === 'ringing' && !peerConnection) {
-                            incomingCallData = { id: change.doc.id, ...data };
-                            document.getElementById('incoming-caller-name').textContent = data.callerName || 'Pengguna RITECH07';
-                            document.getElementById('incoming-caller-avatar').src = data.callerAvatar || getAvatarUrl(data.callerName);
-                            document.getElementById('incoming-call-type-label').innerHTML = data.callType === 'audio'
-                                ? '<i class="fa-solid fa-phone"></i> Panggilan Suara Masuk'
-                                : '<i class="fa-solid fa-video"></i> Panggilan Video Masuk';
-                            document.getElementById('incoming-call-modal').classList.remove('hidden');
-                        }
-                        if (incomingCallData && change.doc.id === incomingCallData.id && (data.status === 'ended' || data.status === 'rejected')) {
-                            document.getElementById('incoming-call-modal').classList.add('hidden');
-                            incomingCallData = null;
-                        }
-                    }
-                });
-            });
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
 
-        async function setupMediaStreams(callType) {
+        // ==========================================
+        // EMOJI PICKER & MODAL PROFIL / RUANG BARU
+        // ==========================================
+        const EMOJIS = ['😀','😂','🥰','😎','🤔','🙌','👍','❤️','🔥','🎉','✨','🙏','😭','😅','🤝','💯','🚀','💻','☕','🍕','🎮','🎵','📷','📞'];
+        const emojiGrid = document.getElementById('emoji-grid');
+        if (emojiGrid) {
+            emojiGrid.innerHTML = EMOJIS.map(em => `<button type="button" onclick="insertEmoji('${em}')" class="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">${em}</button>`).join('');
+        }
+
+        window.toggleEmojiPicker = () => {
+            document.getElementById('emoji-picker').classList.toggle('hidden');
+        };
+
+        window.insertEmoji = (emoji) => {
+            const input = document.getElementById('message-input');
+            input.value += emoji;
+            input.focus();
+        };
+
+        window.openProfileModal = () => {
+            if (!currentUserProfile) return;
+            document.getElementById('modal-profile-avatar').src = currentUserProfile.avatar || getAvatarUrl(currentUserProfile.name);
+            document.getElementById('modal-profile-email').textContent = currentUserProfile.email || '';
+            document.getElementById('edit-profile-name').value = currentUserProfile.name || '';
+            document.getElementById('edit-profile-bio').value = currentUserProfile.bio || '';
+            document.getElementById('profile-modal').classList.remove('hidden');
+        };
+
+        window.closeProfileModal = () => {
+            document.getElementById('profile-modal').classList.add('hidden');
+        };
+
+        window.handleUpdateProfile = async (e) => {
+            e.preventDefault();
+            if (!currentUser) return;
+            const newName = document.getElementById('edit-profile-name').value.trim();
+            const newBio = document.getElementById('edit-profile-bio').value.trim();
+            if (!newName) return;
+
             try {
-                localStream = await navigator.mediaDevices.getUserMedia({
-                    video: callType === 'video',
-                    audio: true
+                const newAvatar = currentUser.photoURL || getAvatarUrl(newName);
+                await updateProfile(currentUser, { displayName: newName });
+                await updateDoc(doc(db, `${BASE_PATH}/users`, currentUser.uid), {
+                    name: newName,
+                    bio: newBio,
+                    avatar: newAvatar
                 });
+                currentUserProfile = { ...currentUserProfile, name: newName, bio: newBio, avatar: newAvatar };
+                updateMyProfileUI();
+                closeProfileModal();
+                showToast('Profil berhasil diperbarui!', 'success');
             } catch (err) {
-                showToast('Izin kamera/mikrofon tidak tersedia, mencoba mode suara saja...', 'info');
-                localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+                showToast('Gagal memperbarui profil: ' + err.message, 'error');
             }
+        };
 
-            const localVideo = document.getElementById('local-video');
-            localVideo.srcObject = localStream;
-            isCamOff = callType !== 'video' || localStream.getVideoTracks().length === 0;
-            isMicMuted = false;
-            updateCallControlIcons();
+        window.openNewRoomModal = () => {
+            document.getElementById('new-room-name').value = '';
+            document.getElementById('new-room-desc').value = '';
+            document.getElementById('new-room-modal').classList.remove('hidden');
+        };
 
-            remoteStream = new MediaStream();
-            const remoteVideo = document.getElementById('remote-video');
-            remoteVideo.srcObject = remoteStream;
+        window.closeNewRoomModal = () => {
+            document.getElementById('new-room-modal').classList.add('hidden');
+        };
 
-            peerConnection = new RTCPeerConnection(rtcServers);
-            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+        window.handleCreateRoom = async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('new-room-name').value.trim();
+            const description = document.getElementById('new-room-desc').value.trim();
+            if (!name || !currentUser) return;
 
-            peerConnection.ontrack = (event) => {
-                event.streams[0].getTracks().forEach(track => remoteStream.addTrack(track));
-                if (remoteStream.getVideoTracks().length > 0) {
-                    document.getElementById('remote-video-placeholder').classList.add('hidden');
-                }
-            };
+            try {
+                const docRef = await addDoc(collection(db, `${BASE_PATH}/rooms`), {
+                    name,
+                    description: description || 'Ruang obrolan publik',
+                    createdAt: serverTimestamp(),
+                    createdBy: currentUser.uid
+                });
+                closeNewRoomModal();
+                showToast('Ruang "' + name + '" berhasil dibuat!', 'success');
+                setTimeout(() => openRoomChat(docRef.id), 300);
+            } catch (err) {
+                showToast('Gagal membuat ruang: ' + err.message, 'error');
+            }
+        };
 
-            peerConnection.onconnectionstatechange = () => {
-                if (!peerConnection) return;
-                const state = peerConnection.connectionState;
-                if (state === 'connected') {
-                    document.getElementById('vc-status-text').textContent = 'Terhubung';
-                    document.getElementById('vc-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
-                    startCallTimer();
-                } else if (state === 'disconnected' || state === 'failed' || state === 'closed') {
-                    endCall(false);
-                }
-            };
-        }
+        // ==========================================
+        // VIDEO CALL & PANGGILAN SUARA (WEBRTC)
+        // ==========================================
+        window.quickStartCall = (targetUid, callType = 'video') => {
+            openDirectChat(targetUid);
+            setTimeout(() => startCall(callType), 150);
+        };
 
         window.startCall = async (callType = 'video') => {
-            if (!activeChat || activeChat.type !== 'dm' || !activeChat.targetUid) {
-                showToast('Pilih obrolan pribadi (DM) untuk memulai panggilan.', 'info');
+            if (!activeChat || activeChat.type !== 'dm' || !activeChat.targetUser) {
+                showToast('Pilih pengguna terlebih dahulu untuk menelepon.', 'info');
                 return;
             }
-
+            const target = activeChat.targetUser;
             try {
-                openVideoCallUI(activeChat.title, activeChat.avatar, 'Memanggil...');
-                await setupMediaStreams(callType);
+                await setupMediaStreams(callType === 'video');
+                openVideoCallUI(target, 'Memanggil...');
 
-                activeCallDocRef = doc(collection(db, `${BASE_PATH}/calls`));
-                const callerCandidatesCol = collection(activeCallDocRef, 'callerCandidates');
-                const calleeCandidatesCol = collection(activeCallDocRef, 'calleeCandidates');
+                peerConnection = new RTCPeerConnection(rtcConfig);
+                localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+                remoteStream = new MediaStream();
+                document.getElementById('remote-video').srcObject = remoteStream;
+                peerConnection.ontrack = (event) => {
+                    event.streams[0].getTracks().forEach(track => remoteStream.addTrack(track));
+                    document.getElementById('remote-video-placeholder').classList.add('hidden');
+                };
+
+                const callDocRef = doc(collection(db, `${BASE_PATH}/calls`));
+                activeCallId = callDocRef.id;
+                const callerCandidatesCol = collection(callDocRef, 'callerCandidates');
 
                 peerConnection.onicecandidate = (event) => {
                     if (event.candidate) {
-                        addDoc(callerCandidatesCol, event.candidate.toJSON());
+                        addDoc(callerCandidatesCol, event.candidate.toJSON()).catch(() => {});
                     }
                 };
 
                 const offerDescription = await peerConnection.createOffer();
                 await peerConnection.setLocalDescription(offerDescription);
 
-                await setDoc(activeCallDocRef, {
+                await setDoc(callDocRef, {
                     callerId: currentUser.uid,
                     callerName: currentUserProfile?.name || 'Pengguna',
-                    callerAvatar: currentUserProfile?.avatar || getAvatarUrl(currentUserProfile?.name),
-                    calleeId: activeChat.targetUid,
-                    calleeName: activeChat.title,
+                    callerAvatar: currentUserProfile?.avatar || getAvatarUrl('U'),
+                    calleeId: target.uid,
+                    calleeName: target.name,
                     callType,
                     status: 'ringing',
                     offer: { type: offerDescription.type, sdp: offerDescription.sdp },
                     createdAt: serverTimestamp()
                 });
 
-                unsubCallDoc = onSnapshot(activeCallDocRef, async (snapshot) => {
-                    const data = snapshot.data();
+                unsubActiveCallDoc = onSnapshot(callDocRef, async (snap) => {
+                    const data = snap.data();
                     if (!data) return;
+                    if (data.status === 'rejected' || data.status === 'ended') {
+                        showToast(data.status === 'rejected' ? 'Panggilan ditolak.' : 'Panggilan berakhir.', 'info');
+                        await endCall(false);
+                        return;
+                    }
                     if (!peerConnection.currentRemoteDescription && data.answer) {
                         const answerDesc = new RTCSessionDescription(data.answer);
                         await peerConnection.setRemoteDescription(answerDesc);
-                    }
-                    if (data.status === 'rejected') {
-                        showToast('Panggilan ditolak oleh ' + activeChat.title, 'info');
-                        endCall(false);
-                    } else if (data.status === 'ended') {
-                        showToast('Panggilan diakhiri.', 'info');
-                        endCall(false);
+                        startCallTimer();
                     }
                 });
 
-                unsubRemoteCandidates = onSnapshot(calleeCandidatesCol, (snapshot) => {
-                    snapshot.docChanges().forEach(async (change) => {
+                unsubRemoteCandidates = onSnapshot(collection(callDocRef, 'calleeCandidates'), (snap) => {
+                    snap.docChanges().forEach((change) => {
                         if (change.type === 'added' && peerConnection) {
-                            await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data())).catch(() => {});
+                            peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data())).catch(() => {});
                         }
                     });
                 });
             } catch (err) {
                 showToast('Gagal memulai panggilan: ' + err.message, 'error');
-                endCall(true);
+                await endCall(true);
+            }
+        };
+
+        function listenIncomingCalls() {
+            if (unsubIncomingCalls) unsubIncomingCalls();
+            const callsQuery = query(
+                collection(db, `${BASE_PATH}/calls`),
+                where('calleeId', '==', currentUser.uid),
+                where('status', '==', 'ringing')
+            );
+            unsubIncomingCalls = onSnapshot(callsQuery, (snap) => {
+                if (snap.empty || activeCallId) return;
+                const docSnap = snap.docs[0];
+                incomingCallData = { id: docSnap.id, ...docSnap.data() };
+                document.getElementById('incoming-caller-name').textContent = incomingCallData.callerName || 'Pengguna';
+                document.getElementById('incoming-caller-avatar').src = incomingCallData.callerAvatar || getAvatarUrl(incomingCallData.callerName);
+                document.getElementById('incoming-call-type-label').innerHTML = incomingCallData.callType === 'audio'
+                    ? '<i class="fa-solid fa-phone"></i> Panggilan Suara Masuk'
+                    : '<i class="fa-solid fa-video"></i> Panggilan Video Masuk';
+                document.getElementById('incoming-call-modal').classList.remove('hidden');
+            });
+        }
+
+        window.rejectIncomingCall = async () => {
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            if (incomingCallData) {
+                await updateDoc(doc(db, `${BASE_PATH}/calls`, incomingCallData.id), { status: 'rejected' }).catch(() => {});
+                incomingCallData = null;
             }
         };
 
         window.acceptIncomingCall = async () => {
             if (!incomingCallData) return;
             const callData = incomingCallData;
-            document.getElementById('incoming-call-modal').classList.add('hidden');
             incomingCallData = null;
+            document.getElementById('incoming-call-modal').classList.add('hidden');
 
             try {
-                openVideoCallUI(callData.callerName, callData.callerAvatar, 'Menghubungkan...');
-                await setupMediaStreams(callData.callType || 'video');
+                await setupMediaStreams(callData.callType !== 'audio');
+                openVideoCallUI({ name: callData.callerName, avatar: callData.callerAvatar }, 'Menghubungkan...');
 
-                activeCallDocRef = doc(db, `${BASE_PATH}/calls`, callData.id);
-                const callerCandidatesCol = collection(activeCallDocRef, 'callerCandidates');
-                const calleeCandidatesCol = collection(activeCallDocRef, 'calleeCandidates');
+                activeCallId = callData.id;
+                const callDocRef = doc(db, `${BASE_PATH}/calls`, activeCallId);
+                peerConnection = new RTCPeerConnection(rtcConfig);
+                localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
+                remoteStream = new MediaStream();
+                document.getElementById('remote-video').srcObject = remoteStream;
+                peerConnection.ontrack = (event) => {
+                    event.streams[0].getTracks().forEach(track => remoteStream.addTrack(track));
+                    document.getElementById('remote-video-placeholder').classList.add('hidden');
+                };
+
+                const calleeCandidatesCol = collection(callDocRef, 'calleeCandidates');
                 peerConnection.onicecandidate = (event) => {
                     if (event.candidate) {
-                        addDoc(calleeCandidatesCol, event.candidate.toJSON());
+                        addDoc(calleeCandidatesCol, event.candidate.toJSON()).catch(() => {});
                     }
                 };
 
@@ -1178,83 +1419,59 @@
                 const answerDescription = await peerConnection.createAnswer();
                 await peerConnection.setLocalDescription(answerDescription);
 
-                await updateDoc(activeCallDocRef, {
-                    status: 'accepted',
+                await updateDoc(callDocRef, {
+                    status: 'connected',
                     answer: { type: answerDescription.type, sdp: answerDescription.sdp }
                 });
+                startCallTimer();
 
-                unsubRemoteCandidates = onSnapshot(callerCandidatesCol, (snapshot) => {
-                    snapshot.docChanges().forEach(async (change) => {
+                unsubActiveCallDoc = onSnapshot(callDocRef, async (snap) => {
+                    const data = snap.data();
+                    if (data && data.status === 'ended') {
+                        showToast('Panggilan berakhir.', 'info');
+                        await endCall(false);
+                    }
+                });
+
+                unsubRemoteCandidates = onSnapshot(collection(callDocRef, 'callerCandidates'), (snap) => {
+                    snap.docChanges().forEach((change) => {
                         if (change.type === 'added' && peerConnection) {
-                            await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data())).catch(() => {});
+                            peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data())).catch(() => {});
                         }
                     });
                 });
-
-                unsubCallDoc = onSnapshot(activeCallDocRef, (snapshot) => {
-                    const data = snapshot.data();
-                    if (data && data.status === 'ended') {
-                        showToast('Panggilan diakhiri oleh lawan bicara.', 'info');
-                        endCall(false);
-                    }
-                });
             } catch (err) {
                 showToast('Gagal menerima panggilan: ' + err.message, 'error');
-                endCall(true);
+                await endCall(true);
             }
         };
 
-        window.rejectIncomingCall = async () => {
-            if (!incomingCallData) return;
-            try {
-                await updateDoc(doc(db, `${BASE_PATH}/calls`, incomingCallData.id), { status: 'rejected' });
-            } catch (_) {}
-            document.getElementById('incoming-call-modal').classList.add('hidden');
-            incomingCallData = null;
-        };
+        async function setupMediaStreams(withVideo = true) {
+            localStream = await navigator.mediaDevices.getUserMedia({ video: withVideo, audio: true });
+            document.getElementById('local-video').srcObject = localStream;
+            isMicMuted = false;
+            isCamOff = !withVideo;
+            document.getElementById('local-video-off-badge').classList.toggle('hidden', withVideo);
+        }
 
-        window.endCall = async (notifyRemote = true) => {
-            if (notifyRemote && activeCallDocRef) {
-                await updateDoc(activeCallDocRef, { status: 'ended' }).catch(() => {});
-            }
-            if (unsubCallDoc) { unsubCallDoc(); unsubCallDoc = null; }
-            if (unsubRemoteCandidates) { unsubRemoteCandidates(); unsubRemoteCandidates = null; }
-            if (localStream) {
-                localStream.getTracks().forEach(t => t.stop());
-                localStream = null;
-            }
-            if (peerConnection) {
-                peerConnection.close();
-                peerConnection = null;
-            }
-            if (callTimerInterval) {
-                clearInterval(callTimerInterval);
-                callTimerInterval = null;
-            }
-            activeCallDocRef = null;
-            isScreenSharing = false;
-            document.getElementById('video-call-modal').classList.add('hidden');
-            document.getElementById('remote-video-placeholder').classList.remove('hidden');
+        function openVideoCallUI(remoteUser, statusLabel) {
+            document.getElementById('vc-remote-name').textContent = remoteUser.name || 'Pengguna';
+            document.getElementById('vc-remote-avatar').src = remoteUser.avatar || getAvatarUrl(remoteUser.name);
+            document.getElementById('vc-placeholder-name').textContent = remoteUser.name || 'Pengguna';
+            document.getElementById('vc-placeholder-avatar').src = remoteUser.avatar || getAvatarUrl(remoteUser.name);
+            document.getElementById('vc-status-text').textContent = statusLabel;
             document.getElementById('vc-timer').classList.add('hidden');
-        };
-
-        function openVideoCallUI(name, avatar, statusText) {
-            const safeAvatar = avatar || getAvatarUrl(name);
-            document.getElementById('vc-remote-name').textContent = name;
-            document.getElementById('vc-remote-avatar').src = safeAvatar;
-            document.getElementById('vc-placeholder-name').textContent = name;
-            document.getElementById('vc-placeholder-avatar').src = safeAvatar;
-            document.getElementById('vc-status-text').textContent = statusText;
-            document.getElementById('vc-status-dot').className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+            document.getElementById('remote-video-placeholder').classList.remove('hidden');
             document.getElementById('video-call-modal').classList.remove('hidden');
         }
 
         function startCallTimer() {
-            if (callTimerInterval) clearInterval(callTimerInterval);
-            callSeconds = 0;
+            document.getElementById('vc-status-text').textContent = 'Terhubung';
+            document.getElementById('vc-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
             const timerEl = document.getElementById('vc-timer');
-            timerEl.textContent = '00:00';
             timerEl.classList.remove('hidden');
+            callSeconds = 0;
+            if (callTimerInterval) clearInterval(callTimerInterval);
             callTimerInterval = setInterval(() => {
                 callSeconds++;
                 const mins = String(Math.floor(callSeconds / 60)).padStart(2, '0');
@@ -1266,20 +1483,16 @@
         window.toggleMicrophone = () => {
             if (!localStream) return;
             isMicMuted = !isMicMuted;
-            localStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted);
-            updateCallControlIcons();
+            localStream.getAudioTracks().forEach(t => (t.enabled = !isMicMuted));
+            document.getElementById('icon-mic').className = isMicMuted ? 'fa-solid fa-microphone-slash text-lg text-rose-400' : 'fa-solid fa-microphone text-lg';
         };
 
         window.toggleCamera = () => {
             if (!localStream) return;
-            const videoTracks = localStream.getVideoTracks();
-            if (videoTracks.length === 0) {
-                showToast('Perangkat kamera tidak aktif pada panggilan ini.', 'info');
-                return;
-            }
             isCamOff = !isCamOff;
-            videoTracks.forEach(t => t.enabled = !isCamOff);
-            updateCallControlIcons();
+            localStream.getVideoTracks().forEach(t => (t.enabled = !isCamOff));
+            document.getElementById('icon-cam').className = isCamOff ? 'fa-solid fa-video-slash text-lg text-rose-400' : 'fa-solid fa-video text-lg';
+            document.getElementById('local-video-off-badge').classList.toggle('hidden', !isCamOff);
         };
 
         window.toggleScreenShare = async () => {
@@ -1291,42 +1504,42 @@
                     const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
                     if (sender) await sender.replaceTrack(screenTrack);
                     document.getElementById('local-video').srcObject = screenStream;
-                    document.getElementById('local-video').style.transform = 'none';
                     isScreenSharing = true;
-
-                    screenTrack.onended = () => { if (isScreenSharing) toggleScreenShare(); };
+                    screenTrack.onended = () => window.toggleScreenShare();
                 } else {
-                    const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
-                    const camTrack = camStream.getVideoTracks()[0];
+                    const camTrack = localStream.getVideoTracks()[0];
                     const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
-                    if (sender) await sender.replaceTrack(camTrack);
-                    localStream.removeTrack(localStream.getVideoTracks()[0]);
-                    localStream.addTrack(camTrack);
+                    if (sender && camTrack) await sender.replaceTrack(camTrack);
                     document.getElementById('local-video').srcObject = localStream;
-                    document.getElementById('local-video').style.transform = 'scaleX(-1)';
                     isScreenSharing = false;
                 }
-                updateCallControlIcons();
             } catch (err) {
                 showToast('Gagal membagikan layar: ' + err.message, 'error');
             }
         };
 
-        function updateCallControlIcons() {
-            const btnMic = document.getElementById('btn-toggle-mic');
-            const iconMic = document.getElementById('icon-mic');
-            btnMic.className = `w-12 h-12 sm:w-14 sm:h-14 rounded-full ${isMicMuted ? 'bg-rose-600' : 'bg-white/15 hover:bg-white/25'} text-white flex items-center justify-center transition-all border border-white/10`;
-            iconMic.className = `fa-solid ${isMicMuted ? 'fa-microphone-slash' : 'fa-microphone'} text-lg`;
+        window.endCall = async (notifyRemote = true) => {
+            if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; }
+            if (unsubActiveCallDoc) { unsubActiveCallDoc(); unsubActiveCallDoc = null; }
+            if (unsubRemoteCandidates) { unsubRemoteCandidates(); unsubRemoteCandidates = null; }
 
-            const btnCam = document.getElementById('btn-toggle-cam');
-            const iconCam = document.getElementById('icon-cam');
-            btnCam.className = `w-12 h-12 sm:w-14 sm:h-14 rounded-full ${isCamOff ? 'bg-rose-600' : 'bg-white/15 hover:bg-white/25'} text-white flex items-center justify-center transition-all border border-white/10`;
-            iconCam.className = `fa-solid ${isCamOff ? 'fa-video-slash' : 'fa-video'} text-lg`;
-            document.getElementById('local-video-off-badge').classList.toggle('hidden', !isCamOff);
+            if (notifyRemote && activeCallId) {
+                await updateDoc(doc(db, `${BASE_PATH}/calls`, activeCallId), { status: 'ended' }).catch(() => {});
+            }
+            activeCallId = null;
 
-            const btnScreen = document.getElementById('btn-share-screen');
-            btnScreen.className = `hidden sm:flex w-12 h-12 sm:w-14 sm:h-14 rounded-full ${isScreenSharing ? 'bg-emerald-600' : 'bg-white/15 hover:bg-white/25'} text-white items-center justify-center transition-all border border-white/10`;
-        }
+            if (localStream) {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+            }
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            isScreenSharing = false;
+            document.getElementById('video-call-modal').classList.add('hidden');
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+        };
     </script>
 </body>
 </html>
